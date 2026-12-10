@@ -3,6 +3,8 @@
   "analyze_on_save": true,
   "powershell_enabled": true,
   "csharp_enabled": true,
+  // A C# check runs `dotnet build`, which can run code from the project. Off by default on save.
+  "csharp_on_save": false,
   "show_panel_on_issues": true,
   "timeout_seconds": 120
 }

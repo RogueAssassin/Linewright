@@ -11,20 +11,14 @@ includes CSharp Language, PowerShell Language, SQF Language and Code Diagnostics
 Run `quillforge_<version>_x64-setup.exe`. It installs to Program Files and needs administrator
 rights; `/S` installs silently. Uninstall from Settings > Apps.
 
-Code Diagnostics runs PowerShell, and `dotnet build` for C# files, when you save. Building a C#
-project can run code from that project, so turn off `csharp_enabled` in the Code Diagnostics
-settings before opening code you don't trust.
+Code Diagnostics checks PowerShell files when you save. C# checks run `dotnet build`, which can run
+code from the project, so they only run when you ask; set `csharp_on_save` to `true` in the Code
+Diagnostics settings to check on save.
 
 ## Code signing policy
 
-Releases are not yet signed with a publicly trusted certificate.
-
-Planned: free code signing from [SignPath.io](https://signpath.io), with a certificate from the
-[SignPath Foundation](https://signpath.org), once the project is accepted.
-
-| Role | Member |
-|---|---|
-| Authors, reviewers and approvers | [Stephen Feil (RogueAssassin)](https://github.com/RogueAssassin) |
+Releases are not yet signed with a publicly trusted certificate, so Windows SmartScreen and macOS
+Gatekeeper warn about them. Compare a download's SHA-256 with the one in its release notes.
 
 Privacy: this program will not transfer any information to other networked systems unless
 specifically requested by the user or the person installing or operating it. Commands you run from

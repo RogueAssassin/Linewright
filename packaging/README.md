@@ -27,8 +27,9 @@ Linux needs these libraries to build: `libgtk-3-dev libxkbcommon-dev libssl-dev`
 
 ## Icons
 
-`packaging/icons/*.png` are drawn by the program itself:
-`quillforge --export-icon packaging/icons/icon-256.png 256`.
+All icons come from one drawing in the program (`app_icon` in `src/main.rs`), so Windows, macOS
+and Linux match. After changing it, run `./packaging/make-icons.ps1` on Windows to rebuild
+`packaging/icons/`.
 
 ## Where Quillforge keeps its files
 

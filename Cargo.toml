@@ -1,6 +1,6 @@
 [package]
 name = "quillforge"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2021"
 description = "Quillforge - a fast, free code editor with packages"
 authors = ["Stephen Feil (RogueAssassin)"]
@@ -18,7 +18,7 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 syntect = { version = "5", default-features = false, features = ["default-fancy"] }
 fancy-regex = "0.16"
 plist = "1"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 include_dir = "0.7"
 arboard = { version = "3", default-features = false }
 
@@ -32,10 +32,14 @@ winresource = "0.1"
 
 [profile.release]
 opt-level = 3
-lto = "thin"
+lto = "fat"
+codegen-units = 1
+strip = true
 
 [profile.dev]
 opt-level = 1
+# no debug symbols: keeps target/ several times smaller
+debug = 0
 
 [profile.dev.package."*"]
 opt-level = 2
@@ -53,7 +57,7 @@ homepage = "https://github.com/RogueAssassin"
 copyright = "Copyright (c) 2026 Stephen Feil (RogueAssassin)"
 before-packaging-command = "cargo build --release"
 out-dir = "dist"
-icons = ["packaging/icons/icon-32.png", "packaging/icons/icon-128.png", "packaging/icons/icon-256.png", "packaging/icons/icon-512.png"]
+icons = ["packaging/icons/icon-16.png", "packaging/icons/icon-32.png", "packaging/icons/icon-64.png", "packaging/icons/icon-128.png", "packaging/icons/icon-256.png", "packaging/icons/icon-512.png", "packaging/icons/icon-1024.png"]
 binaries = [{ path = "quillforge", main = true }]
 formats = ["nsis", "app", "dmg", "deb", "appimage"]
 resources = ["LICENSE", "THIRD-PARTY-NOTICES.md", "LICENSE-APACHE-2.0.txt"]
@@ -61,6 +65,9 @@ resources = ["LICENSE", "THIRD-PARTY-NOTICES.md", "LICENSE-APACHE-2.0.txt"]
 [package.metadata.packager.nsis]
 # Program Files install: what managed-device application control (AppLocker/WDAC) expects.
 installer-mode = "perMachine"
+installer-icon = "packaging/icons/quillforge.ico"
+# the stock template plus one line giving the uninstaller the same icon
+template = "packaging/installer.nsi"
 
 [package.metadata.packager.windows]
 # Signs the program, uninstaller and installer. Does nothing unless QF_SIGN_THUMBPRINT is set;

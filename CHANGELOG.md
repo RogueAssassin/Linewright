@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.1
+
+* Windows: the program, Start menu shortcut, installed-apps entry, installer and uninstaller now
+  show the Quillforge icon.
+* Windows: pinned shortcuts and the running window share one taskbar button.
+* macOS: sharp Dock icon. All systems use the same icon artwork at every size.
+* C# checks no longer run automatically on save (set `csharp_on_save` to turn that on).
+* Updated the zip library to clear known security advisories.
+* Smaller program and installer.
+
 ## 1.2.0
 
 * Windows: PowerShell scripts run with `RemoteSigned` instead of `Bypass`. Scripts downloaded from

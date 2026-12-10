@@ -504,6 +504,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn archives_are_read_without_escaping_their_folder() {
+        use std::io::Write;
+        let path = std::env::temp_dir().join(format!("quillforge-zip-{}.sublime-package", std::process::id()));
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&path).expect("create archive"));
+        for name in ["ok/file.txt", "../outside.txt"] {
+            z.start_file(name, zip::write::SimpleFileOptions::default()).expect("start entry");
+            z.write_all(b"data").expect("write entry");
+        }
+        z.finish().expect("finish archive");
+        let names: Vec<String> = read_archive(&path).expect("read archive").into_iter().map(|(n, _)| n).collect();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(names, ["ok/file.txt"]);
+    }
+
+    #[test]
     fn built_in_packages_load() {
         let (set, syntaxes) = load(&[]);
         for want in ["CSharp Language", "PowerShell Language", "SQF Language", "Code Diagnostics"] {

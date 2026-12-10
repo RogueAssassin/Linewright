@@ -63,6 +63,10 @@ impl Diagnostics {
         }
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let csharp = ext == "cs";
+        // A C# check is a `dotnet build`, which runs code from the project: only on save if opted in.
+        if csharp && on_save && !setting_bool(pkgs, "csharp_on_save", false) {
+            return None;
+        }
         if !csharp && !matches!(ext.as_str(), "ps1" | "psm1" | "psd1") {
             return (!on_save).then(|| "Code Diagnostics checks PowerShell (.ps1, .psm1, .psd1) and C# (.cs) files".into());
         }

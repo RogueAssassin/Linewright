@@ -85,7 +85,7 @@ Installers are made with cargo-packager (settings in `Cargo.toml` under
 | macOS | `./packaging/build-installer.sh` | `Quillforge.app`, `.dmg` |
 | Linux | `./packaging/build-installer.sh` | `.deb`, `.AppImage` |
 
-Or let GitHub build all three: push a tag like `v1.2.0` and the workflow in
+Or let GitHub build all three: push a tag like `v1.2.1` and the workflow in
 `.github/workflows/installers.yml` uploads each installer.
 
 ### Signing the Windows installer

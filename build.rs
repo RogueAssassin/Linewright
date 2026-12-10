@@ -29,7 +29,10 @@ fn windows_resources() {
         .set("ProductName", "Quillforge")
         .set("FileDescription", "Quillforge code editor")
         .set("LegalCopyright", "Copyright (c) 2026 Stephen Feil (RogueAssassin)")
-        .set("OriginalFilename", "quillforge.exe");
+        .set("OriginalFilename", "quillforge.exe")
+        // shown by Explorer, the Start menu, shortcuts and the installed-apps list
+        .set_icon("packaging/icons/quillforge.ico");
+    println!("cargo:rerun-if-changed=packaging/icons/quillforge.ico");
     // The GNU toolchain needs MinGW's windres and ar; set QF_WINDRES / QF_AR if they aren't on PATH.
     if let Ok(windres) = std::env::var("QF_WINDRES") {
         res.set_windres_path(&windres);

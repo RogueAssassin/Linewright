@@ -53,12 +53,15 @@ fn main() -> eframe::Result<()> {
         }
     }
 
+    set_app_id();
+
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Quillforge")
         .with_app_id("quillforge")
         .with_inner_size([1280.0, 800.0])
         .with_min_inner_size([480.0, 320.0])
-        .with_icon(app_icon(64));
+        // large, as macOS uses this for the Dock while the app runs
+        .with_icon(app_icon(256));
     if screenshot.is_some() {
         // a check runs in the background: never take focus, stay behind other windows
         viewport = viewport.with_active(false);
@@ -79,6 +82,21 @@ fn main() -> eframe::Result<()> {
         }
     }
     eframe::run_native("Quillforge", options, Box::new(move |cc| Ok(Box::new(app::QuillApp::new(cc, screenshot, files)))))
+}
+
+/// Windows groups taskbar buttons by this ID. It must match the one the installer puts on the
+/// shortcuts (the packager `identifier`), or a pinned shortcut and the window show separately.
+fn set_app_id() {
+    #[cfg(windows)]
+    {
+        #[link(name = "shell32")]
+        extern "system" {
+            fn SetCurrentProcessExplicitAppUserModelID(id: *const u16) -> i32;
+        }
+        let id: Vec<u16> = "app.quillforge.editor\0".encode_utf16().collect();
+        // SAFETY: `id` is a NUL-terminated UTF-16 string that outlives the call.
+        unsafe { SetCurrentProcessExplicitAppUserModelID(id.as_ptr()) };
+    }
 }
 
 /// The app icon, drawn in code at any size: an ember-orange rounded square with a dark
