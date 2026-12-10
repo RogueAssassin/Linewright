@@ -1,0 +1,17 @@
+{
+  "scope": "source.cs.enhanced",
+  "completions": [
+    {
+      "trigger": "trycatch\tC# try/catch",
+      "contents": "try\n{\n\t${1}\n}\ncatch (${2:Exception} ex)\n{\n\t${0:throw;}\n}"
+    },
+    {
+      "trigger": "prop\tC# property",
+      "contents": "public ${1:string} ${2:Name} { get; set; }"
+    },
+    {
+      "trigger": "asyncmethod\tasync Task method",
+      "contents": "public async Task${1} ${2:MethodName}(${3})\n{\n\t${0}\n}"
+    }
+  ]
+}

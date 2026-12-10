@@ -1,0 +1,8 @@
+{
+  "enabled": true,
+  "analyze_on_save": true,
+  "powershell_enabled": true,
+  "csharp_enabled": true,
+  "show_panel_on_issues": true,
+  "timeout_seconds": 120
+}

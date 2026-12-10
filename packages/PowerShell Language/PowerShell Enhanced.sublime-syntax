@@ -1,0 +1,60 @@
+%YAML 1.2
+---
+name: PowerShell Enhanced
+file_extensions: [ps1, psm1, psd1]
+scope: source.powershell.enhanced
+contexts:
+  main:
+    - include: comments
+    - include: strings
+    - match: '(?i)\b(TODO|FIXME|BUG|HACK|ERROR|WARNING)\b'
+      scope: invalid.deprecated.marker.powershell
+    - match: '(?i)\b(function|filter|class|enum|param|begin|process|end|dynamicparam)\b'
+      scope: storage.type.powershell
+    - match: '(?i)\b(if|elseif|else|switch|foreach|for|while|do|until|try|catch|finally|throw|trap|return|break|continue|exit)\b'
+      scope: keyword.control.powershell
+    - match: '(?i)\b(and|or|xor|not|band|bor|bxor|bnot|eq|ne|gt|ge|lt|le|like|notlike|match|notmatch|contains|notcontains|in|notin|is|isnot|as|replace|split|join)\b'
+      scope: keyword.operator.word.powershell
+    - match: '(?i)(?<![\w-])-(eq|ne|gt|ge|lt|le|like|notlike|match|notmatch|contains|notcontains|in|notin|is|isnot|as|replace|split|join|and|or|xor|not|band|bor|bxor|bnot)\b'
+      scope: keyword.operator.powershell
+    - match: '\$\{[^}]+\}|\$[A-Za-z_][\w:]*|\$_|\$\?'
+      scope: variable.other.powershell
+    - match: '(?i)\b(Get|Set|New|Remove|Add|Clear|Write|Read|Start|Stop|Restart|Test|Invoke|Import|Export|ConvertTo|ConvertFrom|Select|Where|ForEach|Measure|Sort|Group|Format|Out|Update|Enable|Disable|Register|Unregister)-[A-Za-z][\w-]*\b'
+      scope: support.function.powershell
+    - match: '(?i)\b(true|false|null)\b'
+      scope: constant.language.powershell
+    - match: '\b0[xX][0-9A-Fa-f]+\b|\b\d+(?:\.\d+)?\b'
+      scope: constant.numeric.powershell
+    - match: '[{}()\[\]]'
+      scope: punctuation.section.powershell
+  comments:
+    - match: '#.*$'
+      scope: comment.line.number-sign.powershell
+    - match: '<#'
+      scope: punctuation.definition.comment.begin.powershell
+      push:
+        - meta_scope: comment.block.powershell
+        - match: '#>'
+          scope: punctuation.definition.comment.end.powershell
+          pop: true
+  strings:
+    - match: "'"
+      scope: punctuation.definition.string.begin.powershell
+      push:
+        - meta_scope: string.quoted.single.powershell
+        - match: "''"
+          scope: constant.character.escape.powershell
+        - match: "'"
+          scope: punctuation.definition.string.end.powershell
+          pop: true
+    - match: '"'
+      scope: punctuation.definition.string.begin.powershell
+      push:
+        - meta_scope: string.quoted.double.powershell
+        - match: '`.'
+          scope: constant.character.escape.powershell
+        - match: '\$\([^)]+\)|\$\{[^}]+\}|\$[A-Za-z_][\w:]*|\$_'
+          scope: variable.other.powershell
+        - match: '"'
+          scope: punctuation.definition.string.end.powershell
+          pop: true

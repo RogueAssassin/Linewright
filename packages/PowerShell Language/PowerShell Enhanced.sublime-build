@@ -1,0 +1,6 @@
+{
+  "cmd": ["pwsh", "-NoProfile", "-File", "$file"],
+  "selector": "source.powershell.enhanced",
+  "working_dir": "$file_path",
+  "file_regex": "^.*?At (.+?):(\\d+) char:(\\d+)"
+}

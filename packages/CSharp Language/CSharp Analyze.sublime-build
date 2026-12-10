@@ -1,0 +1,14 @@
+{
+  "cmd": [
+    "pwsh",
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "RemoteSigned",
+    "-File",
+    "$packages/CSharp Language/scripts/sublime-dotnet-check.ps1",
+    "$file"
+  ],
+  "selector": "source.cs.enhanced",
+  "working_dir": "$file_path",
+  "file_regex": "^(.+?)\\((\\d+),(\\d+)\\):\\s*(error|warning)\\s+([A-Z]+\\d+):\\s+(.*?)(?:\\s+\\[.*\\])?$"
+}

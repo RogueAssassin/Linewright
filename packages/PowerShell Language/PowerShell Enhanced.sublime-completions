@@ -1,0 +1,17 @@
+{
+  "scope": "source.powershell.enhanced",
+  "completions": [
+    {
+      "trigger": "function\tPowerShell function",
+      "contents": "function ${1:Name} {\n\tparam(\n\t\t${2:[Parameter(Mandatory)]}\n\t\t${3:[string]}\\$${4:Value}\n\t)\n\n\t${0}\n}"
+    },
+    {
+      "trigger": "trycatch\ttry/catch",
+      "contents": "try {\n\t${1}\n} catch {\n\tWrite-Error '${2:Operation failed}: $($_.Exception.Message)'\n\tthrow\n}"
+    },
+    {
+      "trigger": "param\tparam block",
+      "contents": "param(\n\t[Parameter(Mandatory)]\n\t${1:[string]}\\$${2:Value}\n)"
+    }
+  ]
+}

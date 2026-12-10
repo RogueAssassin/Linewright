@@ -1,0 +1,64 @@
+[package]
+name = "quillforge"
+version = "1.2.0"
+edition = "2021"
+description = "Quillforge - a fast, free code editor with packages"
+authors = ["Stephen Feil (RogueAssassin)"]
+homepage = "https://github.com/RogueAssassin"
+license = "MIT"
+
+[dependencies]
+eframe = "=0.31.1"
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+# Sublime-compatible syntax definitions and their default language set (pure Rust regex engine)
+syntect = { version = "5", default-features = false, features = ["default-fancy"] }
+fancy-regex = "0.16"
+plist = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+include_dir = "0.7"
+arboard = { version = "3", default-features = false }
+
+# Embeds publisher/version details in the Windows .exe
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# Installers for Windows (NSIS), macOS (.app/.dmg) and Linux (.deb/AppImage), made with
+# cargo-packager on each system: see packaging/README.md.
+[package.metadata.packager]
+product-name = "Quillforge"
+identifier = "app.quillforge.editor"
+category = "DeveloperTool"
+description = "A fast, free code editor with packages"
+publisher = "Stephen Feil (RogueAssassin)"
+authors = ["Stephen Feil (RogueAssassin)"]
+homepage = "https://github.com/RogueAssassin"
+copyright = "Copyright (c) 2026 Stephen Feil (RogueAssassin)"
+before-packaging-command = "cargo build --release"
+out-dir = "dist"
+icons = ["packaging/icons/icon-32.png", "packaging/icons/icon-128.png", "packaging/icons/icon-256.png", "packaging/icons/icon-512.png"]
+binaries = [{ path = "quillforge", main = true }]
+formats = ["nsis", "app", "dmg", "deb", "appimage"]
+resources = ["LICENSE", "THIRD-PARTY-NOTICES.md", "LICENSE-APACHE-2.0.txt"]
+
+[package.metadata.packager.nsis]
+# Program Files install: what managed-device application control (AppLocker/WDAC) expects.
+installer-mode = "perMachine"
+
+[package.metadata.packager.windows]
+# Signs the program, uninstaller and installer. Does nothing unless QF_SIGN_THUMBPRINT is set;
+# packaging/ must be on PATH (build-installer.ps1 and the workflow add it).
+sign-command = "cmd /d /c qf-sign.cmd %1"

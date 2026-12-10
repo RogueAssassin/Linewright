@@ -1,0 +1,69 @@
+%YAML 1.2
+---
+name: C# Enhanced
+file_extensions: [cs, csx]
+scope: source.cs.enhanced
+contexts:
+  main:
+    - include: comments
+    - include: strings
+    - match: '\b(TODO|FIXME|BUG|HACK|ERROR|WARNING)\b'
+      scope: invalid.deprecated.marker.cs
+    - match: '\b(namespace|using|class|struct|interface|record|enum|delegate|event|operator|implicit|explicit)\b'
+      scope: storage.type.cs
+    - match: '\b(public|private|protected|internal|static|readonly|const|volatile|abstract|sealed|virtual|override|new|partial|async|extern|unsafe|required|file)\b'
+      scope: storage.modifier.cs
+    - match: '\b(if|else|switch|case|default|for|foreach|while|do|break|continue|return|yield|try|catch|finally|throw|goto|lock|checked|unchecked|fixed|await)\b'
+      scope: keyword.control.cs
+    - match: '\b(bool|byte|sbyte|short|ushort|int|uint|long|ulong|nint|nuint|float|double|decimal|char|string|object|void|dynamic|var)\b'
+      scope: storage.type.builtin.cs
+    - match: '\b(true|false|null|this|base)\b'
+      scope: constant.language.cs
+    - match: '\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[fFdDmMuUlL]*\b'
+      scope: constant.numeric.cs
+    - match: '\b[A-Z][A-Za-z0-9_]*(?=\s*[<(])'
+      scope: entity.name.type.cs
+    - match: '\b[A-Za-z_][A-Za-z0-9_]*(?=\s*\()'
+      scope: entity.name.function.cs
+    - match: '=>|\?\?|\?\?=|\?\.|==|!=|<=|>=|&&|\|\||\+\+|--|<<|>>|[-+*/%=&|^!<>?:]'
+      scope: keyword.operator.cs
+    - match: '[{}()\[\]]'
+      scope: punctuation.section.cs
+  comments:
+    - match: '//.*$'
+      scope: comment.line.double-slash.cs
+    - match: '/\\*'
+      scope: punctuation.definition.comment.begin.cs
+      push:
+        - meta_scope: comment.block.cs
+        - match: '\\*/'
+          scope: punctuation.definition.comment.end.cs
+          pop: true
+  strings:
+    - match: '\$?@"'
+      scope: punctuation.definition.string.begin.cs
+      push:
+        - meta_scope: string.quoted.double.verbatim.cs
+        - match: '""'
+          scope: constant.character.escape.cs
+        - match: '"'
+          scope: punctuation.definition.string.end.cs
+          pop: true
+    - match: '\$?"'
+      scope: punctuation.definition.string.begin.cs
+      push:
+        - meta_scope: string.quoted.double.cs
+        - match: '\\\\.'
+          scope: constant.character.escape.cs
+        - match: '"'
+          scope: punctuation.definition.string.end.cs
+          pop: true
+    - match: "'"
+      scope: punctuation.definition.string.begin.cs
+      push:
+        - meta_scope: string.quoted.single.cs
+        - match: '\\\\.'
+          scope: constant.character.escape.cs
+        - match: "'"
+          scope: punctuation.definition.string.end.cs
+          pop: true

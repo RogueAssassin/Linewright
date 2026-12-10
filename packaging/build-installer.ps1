@@ -1,0 +1,23 @@
+# Builds the Windows installer (NSIS) into dist\. Run from the app folder: ./packaging/build-installer.ps1
+$ErrorActionPreference = 'Stop'
+Set-Location (Split-Path -Parent $PSScriptRoot)
+if (-not (Get-Command cargo-packager -ErrorAction SilentlyContinue)) {
+    Write-Host 'Installing cargo-packager (first time only)...'
+    cargo install cargo-packager --locked
+}
+if (-not $env:QF_SIGN_THUMBPRINT) {
+    Write-Warning 'QF_SIGN_THUMBPRINT is not set: this installer will NOT be signed. Do not distribute it.'
+}
+$env:PATH = "$PSScriptRoot$([IO.Path]::PathSeparator)$env:PATH"
+# NSIS ignores a failed uninstaller signature, so count what actually got signed.
+$env:QF_SIGN_LOG = Join-Path ([IO.Path]::GetTempPath()) "qf-signed-$PID.log"
+Remove-Item -LiteralPath $env:QF_SIGN_LOG -ErrorAction SilentlyContinue
+cargo packager --release --formats nsis
+if ($LASTEXITCODE) { throw "cargo packager failed ($LASTEXITCODE)" }
+if ($env:QF_SIGN_THUMBPRINT) {
+    $signed = @(Get-Content -LiteralPath $env:QF_SIGN_LOG -ErrorAction SilentlyContinue)
+    Remove-Item -LiteralPath $env:QF_SIGN_LOG -ErrorAction SilentlyContinue
+    if ($signed.Count -ne 3) { throw "Expected 3 signed files (program, uninstaller, installer), got $($signed.Count): $signed" }
+    Write-Host "Signed: program, uninstaller and installer."
+}
+Write-Host "Done. The installer is in $(Join-Path (Get-Location) 'dist')"

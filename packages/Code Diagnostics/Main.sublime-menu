@@ -1,0 +1,21 @@
+[
+  {
+    "caption": "Tools",
+    "id": "tools",
+    "children": [
+      {
+        "caption": "Code Diagnostics",
+        "children": [
+          {
+            "caption": "Analyze Current File",
+            "command": "code_diagnostics_analyze"
+          },
+          {
+            "caption": "Clear Issue Markers",
+            "command": "code_diagnostics_clear"
+          }
+        ]
+      }
+    ]
+  }
+]
