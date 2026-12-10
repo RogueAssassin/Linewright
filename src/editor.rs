@@ -416,6 +416,7 @@ pub fn show(
     }
 
     // gutter
+    let changes: Vec<crate::diff::Hunk> = doc.changes().to_vec();
     let gutter = Rect::from_min_size(rect.min, Vec2::new(gutter_w, rect.height()));
     painter.rect_filled(gutter, 0.0, theme.background);
     let small = FontId::monospace(settings.font_px() * 0.92);
@@ -427,6 +428,16 @@ pub fn show(
         // the most serious Code Diagnostics problem on this line
         if let Some(sev) = doc.issues.iter().filter(|i| i.line == l).map(|i| i.severity).min_by_key(|s| *s as u8) {
             painter.circle_filled(Pos2::new(rect.left() + 19.0, y + st.line_h / 2.0), 3.5, issue_color(sev, theme));
+        }
+        // added lines in green, edited ones in the accent colour, a red tick where lines were removed
+        for h in &changes {
+            let x = rect.left() + gutter_w - 6.0;
+            if h.len > 0 && (h.start..h.start + h.len).contains(&l) {
+                let color = if h.old_len == 0 { Color32::from_rgb(0x4c, 0xb0, 0x6a) } else { theme.accent };
+                painter.rect_filled(Rect::from_min_size(Pos2::new(x, y), Vec2::new(3.0, st.line_h)), 0.0, color);
+            } else if h.len == 0 && h.start.min(doc.line_count() - 1) == l {
+                painter.rect_filled(Rect::from_min_size(Pos2::new(x - 2.0, y), Vec2::new(7.0, 2.0)), 0.0, theme.error);
+            }
         }
         if settings.show_line_numbers {
             let color = if settings.highlight_line_number && caret_lines.contains(&l) { theme.gutter_text_active } else { theme.gutter_text };

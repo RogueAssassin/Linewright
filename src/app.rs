@@ -4,6 +4,7 @@
 mod about;
 mod commands;
 mod completion;
+mod extras;
 mod package_ui;
 mod panels;
 
@@ -31,6 +32,8 @@ pub(crate) enum OverlayKind {
     Builds,
     /// Pick a snippet to insert.
     Snippets,
+    /// Several places define the name given to Go to Definition.
+    Definitions,
 }
 
 struct Overlay {
@@ -112,6 +115,11 @@ pub struct QuillApp {
     title: String,
     pending: Vec<String>,
     shot_commands: Vec<String>,
+    recording: Option<Vec<extras::Step>>,
+    macro_steps: Vec<extras::Step>,
+    definitions: Vec<extras::Definition>,
+    /// Where Go to Definition was used from: (file, tab, caret).
+    jumps: Vec<(Option<PathBuf>, usize, Pos)>,
     started: Instant,
     packages: PackageSet,
     diagnostics: Diagnostics,
@@ -165,6 +173,10 @@ impl QuillApp {
             title: String::new(),
             pending: Vec::new(),
             shot_commands: Vec::new(),
+            recording: None,
+            macro_steps: Vec::new(),
+            definitions: Vec::new(),
+            jumps: Vec::new(),
             started: Instant::now(),
             packages,
             diagnostics: Diagnostics::default(),
@@ -610,7 +622,7 @@ impl eframe::App for QuillApp {
         }
 
         let d = &self.tabs[self.active];
-        let title = format!("{}{} — Quillforge", if d.is_dirty() { "● " } else { "" }, d.title());
+        let title = format!("{}{} — Quillforge Code Editor", if d.is_dirty() { "● " } else { "" }, d.title());
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
@@ -676,7 +688,7 @@ fn install_fonts(ctx: &egui::Context) {
 }
 
 fn welcome_doc() -> Document {
-    let text = "# Welcome to Quillforge\n\nThe name: a quill is what writing was done with, and a forge is where things are made. Quillforge is where you write and build code.\n\nA fast, free code editor. No account, no licence key, no reminders to buy.\n\n## Get around\n\n- Ctrl+P          go to any file in the open folder (add :42 for a line, @name for a symbol)\n- Ctrl+Shift+P    run any command by typing part of its name\n- Ctrl+R          go to a function, class or heading in this file\n- Ctrl+G          go to a line number\n- Ctrl+Tab        next tab\n\n## Edit faster\n\n- Ctrl+D          select the word, press again to add the next match (multiple cursors)\n- Alt+F3          select every match at once\n- Ctrl+click      add another cursor; Alt+drag selects a column\n- Ctrl+Alt+Up/Down add a cursor above or below\n- Ctrl+Shift+L    split a selection into one cursor per line\n- Ctrl+/          comment or uncomment lines\n- Ctrl+Shift+D    duplicate line; Ctrl+Shift+K delete line\n- Ctrl+Shift+Up/Down move lines\n- Ctrl+Shift+J    join lines; F9 sort lines\n- Ctrl+M          jump to the matching bracket\n\n## Find\n\n- Ctrl+F / Ctrl+H find / replace (regular expressions, match case, whole word)\n- F3 / Shift+F3   next / previous match\n- Ctrl+Shift+F    search every file in the open folder\n\n## Extras\n\n- Ctrl+B          run the current file (Python, JavaScript, Go, PowerShell, Batch, Rust, ...)\n- Ctrl+F2 / F2    bookmark a line / jump to the next bookmark\n- Shift+F11       distraction free writing\n- Ctrl+= / Ctrl+- bigger / smaller text\n- Your open tabs and unsaved work come back next time you start.\n\n## Packages\n\n- Tools > Packages > Package Manager: see, turn off, add or remove packages\n- Packages use the same files as Sublime Text packages: .sublime-syntax, .tmLanguage, .sublime-snippet, .sublime-completions, .sublime-build, .sublime-settings, menus\n- Type a snippet's trigger and press Tab; Tab again moves to the next field\n- Ctrl+Shift+B picks which build system runs the file\n- Code Diagnostics checks PowerShell and C# files when you save them\n";
+    let text = "# Welcome to Quillforge Code Editor\n\nThe name: a quill is what writing was done with, and a forge is where things are made. Quillforge is where you write and build code.\n\nA fast, free code editor. No account, no licence key, no reminders to buy.\n\n## Get around\n\n- Ctrl+P          go to any file in the open folder (add :42 for a line, @name for a symbol)\n- Ctrl+Shift+P    run any command by typing part of its name\n- Ctrl+R          go to a function, class or heading in this file\n- Ctrl+G          go to a line number\n- F12 / Alt+-     go to a definition / jump back\n- Ctrl+Q          record a macro; Ctrl+Shift+Q plays it\n- Alt+. / Alt+,   next / previous unsaved change\n- Ctrl+Tab        next tab\n\n## Edit faster\n\n- Ctrl+D          select the word, press again to add the next match (multiple cursors)\n- Alt+F3          select every match at once\n- Ctrl+click      add another cursor; Alt+drag selects a column\n- Ctrl+Alt+Up/Down add a cursor above or below\n- Ctrl+Shift+L    split a selection into one cursor per line\n- Ctrl+/          comment or uncomment lines\n- Ctrl+Shift+D    duplicate line; Ctrl+Shift+K delete line\n- Ctrl+Shift+Up/Down move lines\n- Ctrl+Shift+J    join lines; F9 sort lines\n- Ctrl+M          jump to the matching bracket\n\n## Find\n\n- Ctrl+F / Ctrl+H find / replace (regular expressions, match case, whole word)\n- F3 / Shift+F3   next / previous match\n- Ctrl+Shift+F    search every file in the open folder\n\n## Extras\n\n- Ctrl+B          run the current file (Python, JavaScript, Go, PowerShell, Batch, Rust, ...)\n- Ctrl+F2 / F2    bookmark a line / jump to the next bookmark\n- Shift+F11       distraction free writing\n- Ctrl+= / Ctrl+- bigger / smaller text\n- Your open tabs and unsaved work come back next time you start.\n\n## Packages\n\n- Tools > Packages > Package Manager: see, turn off, add or remove packages\n- Packages use the same files as Sublime Text packages: .sublime-syntax, .tmLanguage, .sublime-snippet, .sublime-completions, .sublime-build, .sublime-settings, menus\n- Type a snippet's trigger and press Tab; Tab again moves to the next field\n- Ctrl+Shift+B picks which build system runs the file\n- Code Diagnostics checks PowerShell and C# files when you save them\n";
     let mut d = Document::from_text(text, "Markdown");
     d.untitled_name = "Welcome".into();
     d

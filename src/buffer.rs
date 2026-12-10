@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Instant, SystemTime};
 
+use crate::diff::Hunk;
 use crate::syntax::{is_word_char, languages, Language};
 
 pub type Line = Rc<Vec<char>>;
@@ -94,6 +95,9 @@ pub struct Document {
     pub saved_version: u64,
     pub bookmarks: BTreeSet<usize>,
     pub disk_mtime: Option<SystemTime>,
+    /// The file as last saved or loaded, and the differences worked out from it.
+    saved_lines: Vec<Line>,
+    changes: Option<((u64, u64), Vec<Hunk>)>,
     pub scroll_y: f32,
     pub scroll_x: f32,
     /// Set when the last copy took whole lines (empty selection): paste then goes above the line.
@@ -124,6 +128,8 @@ impl Document {
         let v = next_version();
         Document {
             lines: vec![Rc::new(Vec::new())],
+            saved_lines: vec![Rc::new(Vec::new())],
+            changes: None,
             sels: vec![Sel::at(Pos::default())],
             path: None,
             untitled_name: if n == 0 { "untitled".into() } else { format!("untitled {}", n + 1) },
@@ -212,6 +218,7 @@ impl Document {
         d.detect_syntax();
         d.disk_mtime = std::fs::metadata(path).and_then(|m| m.modified()).ok();
         d.detect_indentation();
+        d.saved_lines = d.lines.clone();
         d.saved_version = d.version;
         Ok(d)
     }
@@ -290,6 +297,7 @@ impl Document {
             self.detect_syntax();
         }
         self.saved_version = self.version;
+        self.saved_lines = self.lines.clone();
         self.disk_mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
         Ok(())
     }
@@ -303,6 +311,7 @@ impl Document {
         self.hl.reset();
         self.version = next_version();
         self.saved_version = self.version;
+        self.saved_lines = self.lines.clone();
         self.disk_mtime = fresh.disk_mtime;
         Ok(())
     }
@@ -312,6 +321,9 @@ impl Document {
         let mut d = Document::new();
         d.set_text_internal(text);
         d.disk_mtime = path.as_ref().and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
+        if let Some(saved) = path.as_ref().and_then(|p| Document::load(p).ok()) {
+            d.saved_lines = saved.lines;
+        }
         d.path = path;
         match syntax {
             Some(s) => d.set_syntax(s),
@@ -357,6 +369,33 @@ impl Document {
     }
 
     // ------------------------------------------------------------ undo
+
+    /// Lines that differ from the saved file (none for a file never saved).
+    pub fn changes(&mut self) -> &[Hunk] {
+        let key = (self.version, self.saved_version);
+        if self.changes.as_ref().is_none_or(|c| c.0 != key) {
+            let hunks = if self.path.is_some() { crate::diff::diff(&self.saved_lines, &self.lines) } else { Vec::new() };
+            self.changes = Some((key, hunks));
+        }
+        self.changes.as_ref().map_or(&[], |c| &c.1)
+    }
+
+    /// Put the saved text back for the change under the cursor.
+    pub fn revert_change(&mut self) -> bool {
+        let here = self.primary().caret.line;
+        let last = self.line_count() - 1;
+        let Some(h) = self.changes().iter().copied().find(|h| (h.start.min(last)..h.start.min(last) + h.len.max(1)).contains(&here)) else {
+            return false;
+        };
+        self.push_undo("revert", true);
+        let old = self.saved_lines[h.old_start..h.old_start + h.old_len].to_vec();
+        self.lines.splice(h.start..h.start + h.len, old);
+        let line = h.start.min(self.line_count() - 1);
+        self.set_sels(vec![Sel::at(Pos::new(line, 0))]);
+        self.hl.reset();
+        self.version = if self.lines == self.saved_lines { self.saved_version } else { next_version() };
+        true
+    }
 
     pub fn push_undo(&mut self, kind: &'static str, force: bool) {
         let now = Instant::now();

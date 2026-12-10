@@ -9,6 +9,7 @@ use super::*;
 use crate::buffer::Edit;
 use crate::editor::KeyResult;
 use crate::fuzzy;
+use super::extras;
 
 /// Every command: (id, label shown in menus and the palette, shortcut text).
 pub const COMMANDS: &[(&str, &str, &str)] = &[
@@ -62,6 +63,13 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("single_caret", "Selection: Single Cursor", "Esc"),
     ("select_brackets", "Selection: Expand to Brackets", "Ctrl+Shift+M"),
     ("jump_bracket", "Goto: Jump to Matching Bracket", "Ctrl+M"),
+    ("goto_definition", "Goto: Go to Definition", "F12"),
+    ("jump_back", "Goto: Jump Back", "Alt+-"),
+    ("next_change", "Goto: Next Change", "Alt+."),
+    ("prev_change", "Goto: Previous Change", "Alt+,"),
+    ("revert_change", "Edit: Revert Change at Cursor", ""),
+    ("macro_record", "Tools: Record / Stop Macro", "Ctrl+Q"),
+    ("macro_play", "Tools: Play Macro", "Ctrl+Shift+Q"),
     ("find", "Find: Find…", "Ctrl+F"),
     ("replace", "Find: Replace…", "Ctrl+H"),
     ("find_next", "Find: Find Next", "F3"),
@@ -127,6 +135,7 @@ pub(crate) fn shortcut_label(id: &str) -> &'static str {
 
 impl QuillApp {
     pub(crate) fn run(&mut self, ctx: &egui::Context, id: &str) {
+        self.record_command(id);
         if let Some(name) = id.strip_prefix("syntax:") {
             let name = name.to_string();
             self.doc().set_syntax(&name);
@@ -211,6 +220,19 @@ impl QuillApp {
                 }
             }
             "quit" => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            "goto_definition" => self.goto_definition(),
+            "jump_back" => self.jump_back(),
+            "next_change" => self.goto_change(false),
+            "prev_change" => self.goto_change(true),
+            "revert_change" => {
+                if self.doc().revert_change() {
+                    scroll = true;
+                } else {
+                    self.set_status("No unsaved change on this line");
+                }
+            }
+            "macro_record" => self.toggle_macro_recording(),
+            "macro_play" => self.play_macro(ctx),
             "undo" => scroll = self.doc().undo(),
             "redo" => scroll = self.doc().redo(),
             "cut" => {
@@ -756,6 +778,18 @@ impl QuillApp {
                     }
                 }
             }
+            OverlayKind::Definitions => {
+                for (i, def) in self.definitions.iter().enumerate() {
+                    let place = match &def.path {
+                        Some(p) => p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(),
+                        None => "untitled".into(),
+                    };
+                    let label = format!("{} — {place}", def.name);
+                    if let Some(s) = fuzzy::score(&q, &label) {
+                        items.push((s, label, format!("line {}", def.line + 1), format!("def:{i}")));
+                    }
+                }
+            }
             OverlayKind::Snippets => {
                 let scope = self.tabs[self.active].scope();
                 for (i, sn) in self.packages.snippets.iter().enumerate() {
@@ -789,6 +823,9 @@ impl QuillApp {
             }
         } else if let Some(p) = target.strip_prefix("file:") {
             self.open_path(Path::new(p));
+        } else if let Some(i) = target.strip_prefix("def:").and_then(|i| i.parse::<usize>().ok()) {
+            self.open_definition(i);
+            return;
         } else if let Some(l) = target.strip_prefix("line:") {
             if let Ok(n) = l.trim().parse::<usize>() {
                 self.goto_line(n);
@@ -867,6 +904,9 @@ impl QuillApp {
             (Key::Equals, true, _, false) | (Key::Plus, true, _, false) => Some("zoom_in"),
             (Key::Minus, true, false, false) => Some("zoom_out"),
             (Key::F11, false, false, false) => Some("fullscreen"),
+            (Key::F12, false, false, false) => Some("goto_definition"),
+            (Key::Q, true, false, false) => Some("macro_record"),
+            (Key::Q, true, true, false) => Some("macro_play"),
             (Key::F11, false, true, false) => Some("distraction_free"),
             (Key::Backtick, true, false, false) => Some("toggle_output"),
             (Key::B, true, false, false) => Some("build"),
@@ -882,6 +922,9 @@ impl QuillApp {
         }
         match (key, c, s, a) {
             (Key::A, true, false, false) => Some("select_all"),
+            (Key::Minus, false, false, true) => Some("jump_back"),
+            (Key::Period, false, false, true) => Some("next_change"),
+            (Key::Comma, false, false, true) => Some("prev_change"),
             (Key::Z, true, false, false) => Some("undo"),
             (Key::Y, true, false, false) | (Key::Z, true, true, false) => Some("redo"),
             (Key::D, true, false, false) => Some("expand_word"),
@@ -933,6 +976,7 @@ impl QuillApp {
                     if key == Key::Escape {
                         self.tabs[self.active].snippet_fields.clear();
                     }
+                    self.record(extras::Step::Key(key, modifiers));
                     let d = &mut self.tabs[self.active];
                     match editor::handle_key(d, &self.settings, &self.editor, key, modifiers) {
                         KeyResult::Ignored => {}
@@ -944,6 +988,7 @@ impl QuillApp {
                     }
                 }
                 egui::Event::Text(t) if editor_focus && self.confirm.is_none() && !self.chord => {
+                    self.record(extras::Step::Text(t.clone()));
                     let d = &mut self.tabs[self.active];
                     let mut chars = t.chars();
                     match (chars.next(), chars.next()) {
@@ -960,12 +1005,14 @@ impl QuillApp {
                     }
                 }
                 egui::Event::Cut if editor_focus => {
+                    self.record(extras::Step::Cut);
                     if let Some(t) = editor::cut_text(&mut self.tabs[self.active], self.settings.copy_with_empty_selection) {
                         ctx.copy_text(t);
                     }
                     editor::ensure_caret_visible(&mut self.tabs[self.active], &self.editor, &self.settings);
                 }
                 egui::Event::Paste(t) if editor_focus => {
+                    self.record(extras::Step::Paste(t.clone()));
                     editor::paste_text(&mut self.tabs[self.active], &t);
                     editor::ensure_caret_visible(&mut self.tabs[self.active], &self.editor, &self.settings);
                 }

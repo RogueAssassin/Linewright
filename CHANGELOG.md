@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.3
+
+* Now described as Quillforge Code Editor.
+* Go to Definition (F12) across the open folder, and Jump Back (Alt+-).
+* Gutter markers for unsaved changes, next/previous change (Alt+. and Alt+,) and revert.
+* Macros: record with Ctrl+Q, play with Ctrl+Shift+Q.
+* `--show <command>` runs a command before `--screenshot`.
+
 ## 1.2.2
 
 * Windows: the program, Start menu shortcut, installed-apps entry, installer and uninstaller now

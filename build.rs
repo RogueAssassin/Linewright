@@ -27,7 +27,7 @@ fn windows_resources() {
     let mut res = winresource::WindowsResource::new();
     res.set("CompanyName", "Stephen Feil (RogueAssassin)")
         .set("ProductName", "Quillforge")
-        .set("FileDescription", "Quillforge code editor")
+        .set("FileDescription", "Quillforge Code Editor")
         .set("LegalCopyright", "Copyright (c) 2026 Stephen Feil (RogueAssassin)")
         .set("OriginalFilename", "quillforge.exe")
         // shown by Explorer, the Start menu, shortcuts and the installed-apps list

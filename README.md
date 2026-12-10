@@ -2,7 +2,7 @@
 
 <img src="packaging/icons/icon-128.png" width="96" alt="Quillforge icon">
 
-# Quillforge
+# Quillforge Code Editor
 
 A fast, free, open-source code editor with Sublime Text-compatible packages, written in Rust.
 
@@ -26,10 +26,13 @@ A fast, free, open-source code editor with Sublime Text-compatible packages, wri
 * Auto-complete, snippets, auto-closing brackets and quotes, bracket matching
 * Comment toggling, indent detection, tabs or spaces, LF or CRLF line endings
 * Bookmarks, minimap, indent guides and an optional ruler at column 80
+* Gutter markers for unsaved changes, with jump and revert
+* Record a macro and play it back
 
 **Finding your way**
 
 * Command palette, go to file, go to symbol and go to line
+* Go to Definition across the open folder, and jump back (matches names of classes, functions and the like)
 * Find and replace with regular expressions, case and whole-word options
 * Find in folder, and a side bar for open files and folders
 
@@ -53,6 +56,8 @@ A fast, free, open-source code editor with Sublime Text-compatible packages, wri
 | ![Find and replace bar](docs/screenshots/find-replace.png) | ![Go to symbol list](docs/screenshots/go-to-symbol.png) |
 | **Package Manager** | **PowerShell** |
 | ![Package Manager](docs/screenshots/package-manager.png) | ![PowerShell script](docs/screenshots/powershell.png) |
+| **Unsaved changes: edited, added and removed lines** | |
+| ![Change markers in the gutter](docs/screenshots/change-markers.png) | |
 
 ## Download
 
@@ -98,6 +103,9 @@ PowerShell, and report more when PSScriptAnalyzer is installed. C# checks need t
 | Add next occurrence / select all occurrences | `Ctrl+D` / `Alt+F3` |
 | Add cursor above / below | `Ctrl+Alt+Up` / `Ctrl+Alt+Down` |
 | Duplicate / delete line | `Ctrl+Shift+D` / `Ctrl+Shift+K` |
+| Go to definition / jump back | `F12` / `Alt+-` |
+| Next / previous unsaved change | `Alt+.` / `Alt+,` |
+| Record or stop macro / play macro | `Ctrl+Q` / `Ctrl+Shift+Q` |
 | Toggle comment | `Ctrl+/` |
 | Toggle bookmark / next bookmark | `Ctrl+F2` / `F2` |
 | Run or build | `Ctrl+B` |

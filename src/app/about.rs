@@ -24,7 +24,7 @@ impl QuillApp {
         egui::Window::new("About Quillforge").open(&mut open).collapsible(false).resizable(false).default_width(440.0).anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
             ui.vertical_centered(|ui| {
                 ui.add_space(4.0);
-                ui.label(RichText::new("Quillforge").size(26.0).strong().color(t.accent));
+                ui.label(RichText::new("Quillforge Code Editor").size(26.0).strong().color(t.accent));
                 ui.label(RichText::new(format!("Version {VERSION}")).size(14.0).color(t.foreground));
                 ui.add_space(6.0);
                 ui.label(RichText::new("Developed by").size(12.0).color(t.chrome_text));

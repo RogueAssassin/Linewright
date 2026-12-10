@@ -12,7 +12,7 @@ under `[package.metadata.packager]`.
 | Linux   | `.deb` and `.AppImage`            | Linux   |
 
 Each installer has to be made on its own kind of system. The easiest way to get all three
-is the GitHub workflow in `.github/workflows/installers.yml`: push a tag such as `v1.2.2`
+is the GitHub workflow in `.github/workflows/installers.yml`: push a tag such as `v1.2.3`
 (or run it by hand from the Actions tab) and download the installers from the run.
 
 ## On your own computer

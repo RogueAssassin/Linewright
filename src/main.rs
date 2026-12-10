@@ -4,6 +4,7 @@
 mod app;
 mod buffer;
 mod diagnostics;
+mod diff;
 mod editor;
 mod formats;
 mod fuzzy;
@@ -59,7 +60,7 @@ fn main() -> eframe::Result<()> {
     set_app_id();
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Quillforge")
+        .with_title("Quillforge Code Editor")
         .with_app_id("quillforge")
         .with_inner_size([1280.0, 800.0])
         .with_min_inner_size([480.0, 320.0])

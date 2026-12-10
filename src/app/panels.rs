@@ -196,6 +196,10 @@ impl QuillApp {
             ui.menu_button("Goto", |ui| {
                 item(ui, "Go to File…", "goto_anything");
                 item(ui, "Go to Symbol…", "goto_symbol");
+                item(ui, "Go to Definition", "goto_definition");
+                item(ui, "Jump Back", "jump_back");
+                item(ui, "Next Change", "next_change");
+                item(ui, "Previous Change", "prev_change");
                 item(ui, "Go to Line…", "goto_line");
                 item(ui, "Jump to Matching Bracket", "jump_bracket");
                 ui.separator();
@@ -215,6 +219,8 @@ impl QuillApp {
                 item(ui, "Stop Running", "cancel_build");
                 ui.separator();
                 item(ui, "Insert Snippet…", "insert_snippet");
+                item(ui, "Record / Stop Macro", "macro_record");
+                item(ui, "Play Macro", "macro_play");
                 ui.menu_button("Packages", |ui| {
                     item(ui, "Package Manager…", "package_manager");
                     item(ui, "Install Package from File…", "install_package");
@@ -668,6 +674,7 @@ impl QuillApp {
                     OverlayKind::Symbols => "Go to symbol…",
                     OverlayKind::Builds => "Pick a build system…",
                     OverlayKind::Snippets => "Insert a snippet…",
+                    OverlayKind::Definitions => "Defined in several places…",
                 };
                 let r = ui.add(egui::TextEdit::singleline(&mut ov.query).id(Id::new(OVERLAY_INPUT)).hint_text(hint).desired_width(f32::INFINITY).font(FontId::proportional(16.0)));
                 if ov.focus {

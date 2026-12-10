@@ -42,7 +42,7 @@ impl QuillApp {
 
     /// Recomputes the list after typing (or closes it when nothing fits).
     pub(crate) fn refresh_completion(&mut self, typed: bool) {
-        if !self.settings.auto_complete || (!typed && self.completion.is_none()) {
+        if !self.settings.auto_complete || self.recording.is_some() || (!typed && self.completion.is_none()) {
             self.completion = None;
             return;
         }
