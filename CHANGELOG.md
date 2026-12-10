@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.1
+## 1.2.2
 
 * Windows: the program, Start menu shortcut, installed-apps entry, installer and uninstaller now
   show the Quillforge icon.

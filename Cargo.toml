@@ -1,6 +1,6 @@
 [package]
 name = "quillforge"
-version = "1.2.1"
+version = "1.2.2"
 edition = "2021"
 description = "Quillforge - a fast, free code editor with packages"
 authors = ["Stephen Feil (RogueAssassin)"]
