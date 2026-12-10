@@ -6,6 +6,7 @@ description = "Quillforge - a fast, free code editor with packages"
 authors = ["Stephen Feil (RogueAssassin)"]
 homepage = "https://github.com/RogueAssassin"
 license = "MIT"
+rust-version = "1.89"
 
 [dependencies]
 eframe = "=0.31.1"

@@ -420,7 +420,7 @@ impl QuillApp {
                         parts.push(format!("{} menu/palette command(s)", p.commands));
                     }
                     if p.name == "Code Diagnostics" {
-                        parts.push("runs natively (analyzes .ps1/.cs on save)".into());
+                        parts.push("runs natively (checks .ps1 on save, .cs when asked)".into());
                     } else if !p.python.is_empty() {
                         parts.push(format!("{} Python plugin file(s), not run", p.python.len()));
                     }

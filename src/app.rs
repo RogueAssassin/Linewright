@@ -111,6 +111,7 @@ pub struct QuillApp {
     allow_close: bool,
     title: String,
     pending: Vec<String>,
+    shot_commands: Vec<String>,
     started: Instant,
     packages: PackageSet,
     diagnostics: Diagnostics,
@@ -163,6 +164,7 @@ impl QuillApp {
             allow_close: false,
             title: String::new(),
             pending: Vec::new(),
+            shot_commands: Vec::new(),
             started: Instant::now(),
             packages,
             diagnostics: Diagnostics::default(),
@@ -496,7 +498,17 @@ impl QuillApp {
         }
     }
 
+    /// Commands to run before a `--screenshot` is taken; ignored otherwise.
+    pub fn show_in_screenshot(&mut self, commands: Vec<String>) {
+        self.shot_commands = commands;
+    }
+
     fn handle_screenshot(&mut self, ctx: &egui::Context) {
+        if self.shot.is_some() && self.frames == 30 {
+            for id in std::mem::take(&mut self.shot_commands) {
+                self.run(ctx, &id);
+            }
+        }
         let Some(shot) = &mut self.shot else { return };
         ctx.request_repaint();
         if self.frames >= 120 && !shot.requested {

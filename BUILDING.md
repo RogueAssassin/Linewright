@@ -15,7 +15,7 @@ Developed by Stephen Feil (RogueAssassin), https://github.com/RogueAssassin
 
 ## 1. Install Rust
 
-All systems: install Rust from https://rustup.rs (stable channel, 1.85 or newer).
+All systems: install Rust from https://rustup.rs (stable channel, 1.89 or newer).
 
 ### Windows
 

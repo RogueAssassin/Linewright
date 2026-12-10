@@ -20,6 +20,7 @@ use eframe::egui;
 
 fn main() -> eframe::Result<()> {
     let mut screenshot: Option<PathBuf> = None;
+    let mut show = Vec::new();
     let mut files = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -31,6 +32,8 @@ fn main() -> eframe::Result<()> {
                     std::process::exit(2);
                 }
             },
+            // with --screenshot: run a command first, e.g. --show command_palette
+            "--show" => show.extend(args.next()),
             // used when making installers: --export-icon icon.png 256
             "--export-icon" => {
                 let (Some(p), size) = (args.next(), args.next().and_then(|s| s.parse::<u32>().ok()).unwrap_or(256)) else {
@@ -81,7 +84,11 @@ fn main() -> eframe::Result<()> {
             }));
         }
     }
-    eframe::run_native("Quillforge", options, Box::new(move |cc| Ok(Box::new(app::QuillApp::new(cc, screenshot, files)))))
+    eframe::run_native("Quillforge", options, Box::new(move |cc| {
+        let mut app = app::QuillApp::new(cc, screenshot, files);
+        app.show_in_screenshot(show);
+        Ok(Box::new(app))
+    }))
 }
 
 /// Windows groups taskbar buttons by this ID. It must match the one the installer puts on the
