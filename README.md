@@ -6,6 +6,11 @@ includes CSharp Language, PowerShell Language, SQF Language and Code Diagnostics
 * Windows 10/11, macOS 11+, Linux ([supported versions and build steps](BUILDING.md))
 * [Changelog](CHANGELOG.md)
 
+## Download
+
+Get the installers from the [latest release](https://github.com/RogueAssassin/Quillforge/releases/latest):
+`.exe` for Windows (x64), `.dmg` for macOS (Apple Silicon), `.deb` or `.AppImage` for Linux (x86_64).
+
 ## Install (Windows)
 
 Run `quillforge_<version>_x64-setup.exe`. It installs to Program Files and needs administrator

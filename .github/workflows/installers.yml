@@ -1,7 +1,7 @@
 name: Installers
 
 # Builds Quillforge installers for Windows, macOS and Linux.
-# Push a tag like v1.1.0, or run it from the Actions tab.
+# Push a tag like v1.2.2, or run it from the Actions tab.
 on:
   workflow_dispatch:
   push:
