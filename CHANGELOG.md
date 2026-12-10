@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 * Windows: PowerShell scripts run with `RemoteSigned` instead of `Bypass`. Scripts downloaded from
   the internet must be signed or unblocked before Run will start them.
@@ -8,9 +8,6 @@
   uninstaller and installer.
 * Windows: the installer now installs for all users (Program Files). Uninstall an older per-user
   copy first.
-
-## 1.2.0
-
 * About Quillforge window (Help > About): developer, GitHub link, version, build date, target and settings folder.
 * Light theme ("Paper") is now a warm off-white instead of bright white, everywhere in the window.
 * Cleaner colour coding in both themes: fewer colour groups, quieter punctuation and operators,
