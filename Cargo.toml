@@ -22,6 +22,10 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 include_dir = "0.7"
 arboard = { version = "3", default-features = false }
 
+# Same winit as eframe uses, for a macOS-only window option in main.rs
+[target.'cfg(target_os = "macos")'.dependencies]
+winit = { version = "0.30", default-features = false }
+
 # Embeds publisher/version details in the Windows .exe
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
