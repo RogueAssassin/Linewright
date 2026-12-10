@@ -57,7 +57,7 @@ homepage = "https://github.com/RogueAssassin"
 copyright = "Copyright (c) 2026 Stephen Feil (RogueAssassin)"
 before-packaging-command = "cargo build --release"
 out-dir = "dist"
-icons = ["packaging/icons/icon-16.png", "packaging/icons/icon-32.png", "packaging/icons/icon-64.png", "packaging/icons/icon-128.png", "packaging/icons/icon-256.png", "packaging/icons/icon-512.png", "packaging/icons/icon-1024.png"]
+icons = ["packaging/icons/icon-16.png", "packaging/icons/icon-32.png", "packaging/icons/icon-32@2x.png", "packaging/icons/icon-128.png", "packaging/icons/icon-256.png", "packaging/icons/icon-512.png", "packaging/icons/icon-512@2x.png"]
 binaries = [{ path = "quillforge", main = true }]
 formats = ["nsis", "app", "dmg", "deb", "appimage"]
 resources = ["LICENSE", "THIRD-PARTY-NOTICES.md", "LICENSE-APACHE-2.0.txt"]

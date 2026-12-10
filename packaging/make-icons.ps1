@@ -9,9 +9,10 @@ $exe = Resolve-Path 'target/release/quillforge.exe'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "qf-ico-$PID"
 New-Item -ItemType Directory -Force $tmp | Out-Null
 
-foreach ($size in 16, 32, 64, 128, 256, 512, 1024) {
-    $p = Start-Process $exe -ArgumentList '--export-icon', "`"packaging/icons/icon-$size.png`"", $size -Wait -PassThru
-    if ($p.ExitCode) { throw "icon export failed at $size" }
+# "@2x" names are what the macOS icon builder needs for the 64 and 1024 pixel images
+foreach ($icon in @{ "16" = 16; "32" = 32; "32@2x" = 64; "128" = 128; "256" = 256; "512" = 512; "512@2x" = 1024 }.GetEnumerator()) {
+    $p = Start-Process $exe -ArgumentList '--export-icon', "`"packaging/icons/icon-$($icon.Key).png`"", $icon.Value -Wait -PassThru
+    if ($p.ExitCode) { throw "icon export failed at $($icon.Key)" }
 }
 
 $images = foreach ($size in 16, 24, 32, 48, 64, 128, 256) {
