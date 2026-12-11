@@ -1,0 +1,22 @@
+%YAML 1.2
+---
+name: CMake
+file_extensions: [cmake, CMakeLists.txt]
+scope: source.cmake.lw
+contexts:
+  main:
+    - match: '(?:^|(?<=\s))#.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: '(?i)\b(target_include_directories|add_compile_definitions|cmake_minimum_required|target_compile_options|target_link_libraries|add_subdirectory|add_executable|find_package|add_library|endfunction|endforeach|endmacro|endwhile|function|foreach|include|install|message|project|elseif|option|endif|macro|while|else|and|not|set|if|or)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

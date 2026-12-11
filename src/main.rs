@@ -19,13 +19,14 @@ mod settings;
 mod snippets;
 mod syntax;
 mod theme;
+mod update;
 mod wrap;
 
 use std::path::PathBuf;
 
 use eframe::egui;
 
-fn main() -> eframe::Result<()> {
+fn main() {
     let mut screenshot: Option<PathBuf> = None;
     let mut show = Vec::new();
     let mut files = Vec::new();
@@ -91,11 +92,41 @@ fn main() -> eframe::Result<()> {
             }));
         }
     }
-    eframe::run_native("Linewright", options, Box::new(move |cc| {
+    #[cfg(windows)]
+    use_directx(&mut options);
+    let started = eframe::run_native("Linewright", options, Box::new(move |cc| {
         let mut app = app::LinewrightApp::new(cc, screenshot, files);
         app.show_in_screenshot(show);
         Ok(Box::new(app))
-    }))
+    }));
+    if let Err(error) = started {
+        report_startup_error(&error.to_string());
+        std::process::exit(1);
+    }
+}
+
+/// Draws with DirectX 12. Windows picks a graphics card if there is one and its own software
+/// renderer if not. Setting LINEWRIGHT_SOFTWARE_RENDER=1 forces software, for faulty drivers.
+#[cfg(windows)]
+fn use_directx(options: &mut eframe::NativeOptions) {
+    use eframe::{egui_wgpu, wgpu};
+    let mut setup = egui_wgpu::WgpuSetupCreateNew::default();
+    setup.instance_descriptor.backends = wgpu::Backends::DX12;
+    if std::env::var_os("LINEWRIGHT_SOFTWARE_RENDER").is_some_and(|v| v == "1") {
+        setup.native_adapter_selector = Some(std::sync::Arc::new(|adapters, _| {
+            let software = adapters.iter().find(|a| a.get_info().device_type == wgpu::DeviceType::Cpu);
+            software.cloned().ok_or_else(|| "no software renderer found".to_owned())
+        }));
+    }
+    options.renderer = eframe::Renderer::Wgpu;
+    options.wgpu_options.wgpu_setup = egui_wgpu::WgpuSetup::CreateNew(setup);
+}
+
+/// The release build has no console on Windows, so a failure to start is shown in a message box.
+fn report_startup_error(error: &str) {
+    let message = format!("Linewright could not start.\n\n{error}");
+    eprintln!("{message}");
+    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("Linewright").set_description(message).show();
 }
 
 /// Windows groups taskbar buttons by this ID. It must match the one the installer puts on the

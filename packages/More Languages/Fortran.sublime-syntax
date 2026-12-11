@@ -1,0 +1,29 @@
+%YAML 1.2
+---
+name: Fortran
+file_extensions: [f90, f95, f03, f08, for, f]
+scope: source.fortran.lw
+contexts:
+  main:
+    - match: '!.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: ''''
+      push:
+        - meta_scope: string.quoted.single
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '''|$'
+          pop: true
+    - match: '(?i)\b(allocatable|deallocate|subroutine|character|interface|parameter|allocate|contains|function|implicit|complex|integer|logical|private|program|elseif|intent|module|public|result|return|select|close|cycle|enddo|endif|print|where|while|write|call|case|else|exit|kind|none|open|read|real|then|type|end|use|do|if)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

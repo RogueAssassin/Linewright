@@ -1,0 +1,24 @@
+%YAML 1.2
+---
+name: Zig
+file_extensions: [zig, zon]
+scope: source.zig.lw
+contexts:
+  main:
+    - match: '//.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: '''(\\.|[^''\\])'''
+      scope: string.quoted.single
+    - match: '\b(usingnamespace|threadlocal|unreachable|addrspace|allowzero|nosuspend|undefined|anyframe|callconv|comptime|continue|errdefer|noinline|volatile|anytype|noalias|suspend|export|extern|inline|opaque|orelse|packed|resume|return|struct|switch|align|async|await|break|catch|const|defer|error|false|union|while|else|enum|null|test|true|and|asm|for|pub|try|var|fn|if|or)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

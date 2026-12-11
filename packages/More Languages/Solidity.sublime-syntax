@@ -1,0 +1,34 @@
+%YAML 1.2
+---
+name: Solidity
+file_extensions: [sol]
+scope: source.solidity.lw
+contexts:
+  main:
+    - match: '/\*'
+      push:
+        - meta_scope: comment.block
+        - match: '\*/'
+          pop: true
+    - match: '//.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: ''''
+      push:
+        - meta_scope: string.quoted.single
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '''|$'
+          pop: true
+    - match: '\b(constructor|anonymous|immutable|interface|unchecked|abstract|assembly|calldata|constant|continue|contract|external|fallback|function|internal|modifier|override|address|bytes32|indexed|library|mapping|payable|private|receive|require|returns|storage|uint256|virtual|delete|import|int256|memory|pragma|public|return|revert|string|struct|break|bytes|catch|error|event|false|using|while|bool|else|emit|enum|pure|this|true|uint|view|for|int|new|try|do|if|is)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

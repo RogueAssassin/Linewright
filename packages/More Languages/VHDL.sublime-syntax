@@ -1,0 +1,22 @@
+%YAML 1.2
+---
+name: VHDL
+file_extensions: [vhd, vhdl]
+scope: source.vhdl.lw
+contexts:
+  main:
+    - match: '--.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: '(?i)\b(configuration|architecture|attribute|component|procedure|transport|constant|function|generate|register|severity|variable|generic|library|linkage|package|process|subtype|access|assert|buffer|downto|entity|impure|others|record|report|return|select|signal|after|alias|array|begin|block|elsif|inout|range|units|until|while|body|case|else|exit|file|loop|nand|next|null|open|port|then|type|wait|when|with|xnor|all|and|bus|end|for|map|mod|new|nor|not|out|rem|use|xor|if|in|is|of|on|or|to)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

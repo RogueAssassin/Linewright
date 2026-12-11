@@ -82,6 +82,9 @@ impl Registry {
                 return s.name.clone();
             }
         }
+        if let Some(s) = path.and_then(alias) {
+            return s.into();
+        }
         if let Some(s) = self.set.find_syntax_by_first_line(first_line) {
             return s.name.clone();
         }
@@ -95,6 +98,24 @@ impl Registry {
         v.dedup();
         v
     }
+}
+
+/// File types that are written in a language we already colour.
+fn alias(path: &Path) -> Option<&'static str> {
+    let file = path.file_name()?.to_string_lossy().to_ascii_lowercase();
+    let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    Some(match (file.as_str(), ext.as_str()) {
+        (_, "mjs" | "cjs") => "JavaScript",
+        (_, "cr") => "Ruby",
+        (_, "jsonc" | "json5" | "ipynb") => "JSON",
+        (_, "ps1xml" | "plist" | "resx" | "nuspec") => "XML",
+        (_, "cshtml" | "razor" | "aspx" | "ascx" | "hbs" | "ejs" | "twig" | "liquid" | "astro") => "HTML",
+        (_, "cu" | "mqh" | "mq4" | "mq5") => "C++",
+        (_, "sqm") => "SQF Enhanced",
+        ("cargo.lock" | ".npmrc", _) | (_, "service" | "socket" | "timer" | "reg") => "TOML and INI",
+        ("jenkinsfile", _) => "Groovy",
+        _ => return None,
+    })
 }
 
 // ---------------------------------------------------------------- themes

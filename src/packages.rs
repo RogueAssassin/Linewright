@@ -539,7 +539,7 @@ mod tests {
     #[test]
     fn common_file_types_get_colouring() {
         let reg = crate::highlight::Registry::build(load(&[]).1);
-        for file in ["a.ts", "a.tsx", "a.jsx", "a.toml", "a.ini", "a.kt", "a.swift", "a.dart", "Dockerfile", "a.scss", "a.less", "a.vue", "a.xaml", "a.csproj", "a.sqf", "a.cs", "a.ps1"] {
+        for file in ["a.ts", "a.tsx", "a.jsx", "a.toml", "a.ini", "a.kt", "a.swift", "a.dart", "Dockerfile", "a.scss", "a.less", "a.vue", "a.xaml", "a.csproj", "a.sqf", "a.cs", "a.ps1", "a.vb", "a.fs", "a.ex", "a.elm", "a.jl", "a.zig", "a.nim", "a.graphql", "a.proto", "a.tf", "a.bicep", "CMakeLists.txt", "a.sol", "a.asm", "a.sv", "a.vhd", "a.f90", "a.coffee", "a.hlsl", "a.prisma", "a.gd", "a.ahk", "a.nsi", ".gitignore", "a.mjs", "a.jsonc", "a.cshtml", "Cargo.lock"] {
             assert_ne!(reg.detect(Some(std::path::Path::new(file)), ""), "Plain Text", "{file}");
         }
     }
@@ -550,6 +550,11 @@ mod tests {
         let theme = crate::theme::Theme::by_name("dark");
         crate::highlight::install(crate::highlight::Registry::build(load(&[]).1));
         for (syntax, line) in [
+            ("Visual Basic", "x = \"a'b\" : return"),
+            ("F#", "let f x' = x' (* c *) return"),
+            ("Zig", "const a = 'x'; return;"),
+            ("Solidity", "a = \"//\"; return a;"),
+            ("VHDL", "x <= clk'event; return"),
             ("C# Enhanced", "x = a / b; return;"),
             ("C# Enhanced", "/* note */ return;"),
             ("C# Enhanced", "s = \"a\\\"b\"; return;"),

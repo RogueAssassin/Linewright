@@ -1,0 +1,22 @@
+%YAML 1.2
+---
+name: Prisma
+file_extensions: [prisma]
+scope: source.prisma.lw
+contexts:
+  main:
+    - match: '//.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: '\b(datasource|generator|DateTime|Boolean|Decimal|BigInt|String|Bytes|Float|false|model|Json|enum|null|true|type|view|Int)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

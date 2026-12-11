@@ -1,0 +1,9 @@
+%YAML 1.2
+---
+name: Ignore List
+file_extensions: [gitignore, .gitignore, dockerignore, .dockerignore, npmignore, .npmignore, gitattributes, .gitattributes, htaccess, .htaccess]
+scope: source.ignore.lw
+contexts:
+  main:
+    - match: '^\s*#.*$'
+      scope: comment.line

@@ -1,0 +1,34 @@
+%YAML 1.2
+---
+name: AutoHotkey
+file_extensions: [ahk, ah2]
+scope: source.ahk.lw
+contexts:
+  main:
+    - match: '/\*'
+      push:
+        - meta_scope: comment.block
+        - match: '\*/'
+          pop: true
+    - match: '(?:^|(?<=\s));.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: ''''
+      push:
+        - meta_scope: string.quoted.single
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '''|$'
+          pop: true
+    - match: '(?i)\b(continue|finally|global|return|static|switch|break|catch|class|false|gosub|local|throw|until|while|case|else|goto|loop|true|and|for|new|not|try|if|in|or)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

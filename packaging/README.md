@@ -13,7 +13,8 @@ under `[package.metadata.packager]`.
 
 Each installer has to be made on its own kind of system. The easiest way to get all three
 is the GitHub workflow in `.github/workflows/installers.yml`: run it from the Actions tab and
-download the installers from the run. Tagging a release does not start a build.
+download the installers from the run, or tick **publish** to release them. A version that is
+already released is not built again.
 
 ## On your own computer
 

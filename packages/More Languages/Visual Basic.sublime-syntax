@@ -1,0 +1,22 @@
+%YAML 1.2
+---
+name: Visual Basic
+file_extensions: [vb, vbs, bas, vba]
+scope: source.vb.lw
+contexts:
+  main:
+    - match: '''.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: '(?i)\b(interface|namespace|protected|structure|function|inherits|property|boolean|finally|handles|imports|integer|nothing|private|double|elseif|friend|module|object|option|public|resume|return|select|shared|static|string|byref|byval|catch|class|const|false|gosub|redim|throw|until|while|call|case|date|each|else|enum|exit|goto|like|long|loop|next|step|then|true|wend|with|and|dim|end|for|get|let|mod|new|not|set|sub|try|as|do|if|in|is|me|of|on|or|to)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

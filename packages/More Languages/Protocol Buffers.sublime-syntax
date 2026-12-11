@@ -1,0 +1,34 @@
+%YAML 1.2
+---
+name: Protocol Buffers
+file_extensions: [proto]
+scope: source.proto.lw
+contexts:
+  main:
+    - match: '/\*'
+      push:
+        - meta_scope: comment.block
+        - match: '\*/'
+          pop: true
+    - match: '//.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: ''''
+      push:
+        - meta_scope: string.quoted.single
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '''|$'
+          pop: true
+    - match: '\b(extensions|optional|repeated|required|reserved|sfixed32|sfixed64|fixed32|fixed64|message|package|returns|service|double|extend|import|option|public|sint32|sint64|stream|string|syntax|uint32|uint64|bytes|false|float|int32|int64|oneof|bool|enum|true|map|rpc)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

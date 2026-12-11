@@ -1,0 +1,27 @@
+%YAML 1.2
+---
+name: Shader
+file_extensions: [glsl, vert, frag, geom, comp, hlsl, fx, shader, wgsl, gdshader, metal]
+scope: source.shader.lw
+contexts:
+  main:
+    - match: '/\*'
+      push:
+        - meta_scope: comment.block
+        - match: '\*/'
+          pop: true
+    - match: '//.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: '\b(attribute|precision|sampler2D|continue|float4x4|cbuffer|discard|uniform|varying|buffer|float2|float3|float4|layout|return|struct|switch|break|const|float|inout|ivec2|ivec3|ivec4|while|bool|else|mat3|mat4|uint|vec2|vec3|vec4|void|for|int|let|out|var|do|fn|if|in)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

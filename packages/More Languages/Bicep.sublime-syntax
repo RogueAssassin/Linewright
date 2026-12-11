@@ -1,0 +1,27 @@
+%YAML 1.2
+---
+name: Bicep
+file_extensions: [bicep, bicepparam]
+scope: source.bicep.lw
+contexts:
+  main:
+    - match: '/\*'
+      push:
+        - meta_scope: comment.block
+        - match: '\*/'
+          pop: true
+    - match: '//.*$'
+      scope: comment.line
+    - match: ''''
+      push:
+        - meta_scope: string.quoted.single
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '''|$'
+          pop: true
+    - match: '\b(targetScope|existing|metadata|resource|extends|import|module|output|false|param|using|func|null|true|type|for|var|if|in)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

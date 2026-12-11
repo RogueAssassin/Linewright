@@ -536,6 +536,17 @@ Section Install
   WriteRegDWORD SHCTX "${UNINSTKEY}" "NoRepair" "1"
   WriteRegDWORD SHCTX "${UNINSTKEY}" "EstimatedSize" "${ESTIMATEDSIZE}"
 
+  ; Linewright change: "Open with Linewright" on files, folders and a folder's background
+  WriteRegStr SHCTX "Software\Classes\*\shell\${PRODUCTNAME}" "" "Open with ${PRODUCTNAME}"
+  WriteRegStr SHCTX "Software\Classes\*\shell\${PRODUCTNAME}" "Icon" "$INSTDIR\${MAINBINARYNAME}.exe,0"
+  WriteRegStr SHCTX "Software\Classes\*\shell\${PRODUCTNAME}\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
+  WriteRegStr SHCTX "Software\Classes\Directory\shell\${PRODUCTNAME}" "" "Open with ${PRODUCTNAME}"
+  WriteRegStr SHCTX "Software\Classes\Directory\shell\${PRODUCTNAME}" "Icon" "$INSTDIR\${MAINBINARYNAME}.exe,0"
+  WriteRegStr SHCTX "Software\Classes\Directory\shell\${PRODUCTNAME}\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
+  WriteRegStr SHCTX "Software\Classes\Directory\Background\shell\${PRODUCTNAME}" "" "Open with ${PRODUCTNAME}"
+  WriteRegStr SHCTX "Software\Classes\Directory\Background\shell\${PRODUCTNAME}" "Icon" "$INSTDIR\${MAINBINARYNAME}.exe,0"
+  WriteRegStr SHCTX "Software\Classes\Directory\Background\shell\${PRODUCTNAME}\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%V$\""
+
   ; Create start menu shortcut (GUI)
   !insertmacro MUI_STARTMENU_WRITE_BEGIN Application
     Call CreateStartMenuShortcut
@@ -628,6 +639,11 @@ Section Uninstall
 
   ; Remove desktop shortcuts
   Delete "$DESKTOP\${PRODUCTNAME}.lnk"
+
+  ; Linewright change: remove the right-click entries
+  DeleteRegKey SHCTX "Software\Classes\*\shell\${PRODUCTNAME}"
+  DeleteRegKey SHCTX "Software\Classes\Directory\shell\${PRODUCTNAME}"
+  DeleteRegKey SHCTX "Software\Classes\Directory\Background\shell\${PRODUCTNAME}"
 
   ; Remove registry information for add/remove programs
   !if "${INSTALLMODE}" == "both"

@@ -1,0 +1,22 @@
+%YAML 1.2
+---
+name: GraphQL
+file_extensions: [graphql, gql, graphqls]
+scope: source.graphql.lw
+contexts:
+  main:
+    - match: '(?:^|(?<=\s))#.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: '\b(subscription|implements|directive|interface|fragment|mutation|extend|scalar|schema|false|input|query|union|enum|null|true|type|on)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

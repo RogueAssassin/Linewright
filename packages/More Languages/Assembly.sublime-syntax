@@ -1,0 +1,29 @@
+%YAML 1.2
+---
+name: Assembly
+file_extensions: [asm, nasm, s]
+scope: source.asm.lw
+contexts:
+  main:
+    - match: '(?:^|(?<=\s));.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: ''''
+      push:
+        - meta_scope: string.quoted.single
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '''|$'
+          pop: true
+    - match: '(?i)\b(section|segment|syscall|extern|global|dword|movsx|movzx|qword|byte|call|imul|loop|push|test|word|add|and|cmp|dec|div|equ|inc|int|jmp|jne|jnz|lea|mov|mul|nop|not|pop|ret|shl|shr|sub|xor|db|dd|dq|dw|ja|je|jg|jl|jz|or)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

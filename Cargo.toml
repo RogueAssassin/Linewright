@@ -1,6 +1,6 @@
 [package]
 name = "linewright"
-version = "1.3.0"
+version = "1.3.2"
 edition = "2021"
 description = "Linewright Code Editor - fast and free, with packages"
 authors = ["Stephen Feil (RogueAssassin)"]
@@ -9,7 +9,6 @@ license = "MIT"
 rust-version = "1.89"
 
 [dependencies]
-eframe = "=0.31.1"
 rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -21,11 +20,24 @@ fancy-regex = "0.16"
 plist = "1"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 include_dir = "0.7"
+# update check: the system's TLS, and a checksum for the downloaded installer
+ureq = { version = "3", default-features = false, features = ["native-tls", "json"] }
+sha2 = "0.10"
 arboard = { version = "3", default-features = false }
 
 # Same winit as eframe uses, for a macOS-only window option in main.rs
 [target.'cfg(target_os = "macos")'.dependencies]
 winit = { version = "0.30", default-features = false }
+
+# Linux and macOS draw with OpenGL (eframe's defaults).
+[target.'cfg(not(windows))'.dependencies]
+eframe = "=0.31.1"
+
+# Windows draws with DirectX 12, which has a software fallback for servers and virtual machines
+# with no graphics driver (OpenGL is only 1.1 there).
+[target.'cfg(windows)'.dependencies]
+eframe = { version = "=0.31.1", default-features = false, features = ["accesskit", "default_fonts", "wgpu"] }
+wgpu = { version = "24", default-features = false, features = ["dx12"] }
 
 # Embeds publisher/version details in the Windows .exe
 [target.'cfg(windows)'.build-dependencies]

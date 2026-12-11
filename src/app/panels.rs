@@ -65,6 +65,7 @@ impl LinewrightApp {
         self.completion_ui(ctx);
         self.package_manager_ui(ctx);
         self.about_ui(ctx);
+        self.update_ui(ctx);
         self.confirm_ui(ctx);
     }
 
@@ -267,6 +268,8 @@ impl LinewrightApp {
             });
             ui.menu_button("Help", |ui| {
                 item(ui, "Welcome & Shortcuts", "show_welcome");
+                item(ui, "Check for Updates…", "check_for_updates");
+                item(ui, "Toggle Update Check at Startup", "toggle_update_check");
                 item(ui, "About Linewright", "about");
             });
         });

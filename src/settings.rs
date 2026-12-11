@@ -59,6 +59,8 @@ pub struct Settings {
     pub ignored_packages: Vec<String>,
     /// Show the completion list while typing (snippets, completions and words in the file).
     pub auto_complete: bool,
+    /// Ask GitHub for a newer version when the editor starts.
+    pub check_for_updates: bool,
     pub recent_files: Vec<PathBuf>,
     pub recent_folders: Vec<PathBuf>,
 }
@@ -116,6 +118,7 @@ impl Default for Settings {
             sidebar_width: 230.0,
             ignored_packages: Vec::new(),
             auto_complete: true,
+            check_for_updates: true,
             recent_files: Vec::new(),
             recent_folders: Vec::new(),
         }

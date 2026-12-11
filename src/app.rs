@@ -8,6 +8,7 @@ mod extras;
 mod package_ui;
 mod panels;
 mod split;
+mod update_ui;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -132,6 +133,7 @@ pub struct LinewrightApp {
     completion: Option<completion::Completion>,
     package_manager: bool,
     about_open: bool,
+    update: update_ui::UpdateState,
     /// The build system last used for each syntax (Ctrl+B repeats it).
     last_build: HashMap<String, String>,
     ctx: egui::Context,
@@ -193,6 +195,7 @@ impl LinewrightApp {
             completion: None,
             package_manager: false,
             about_open: false,
+            update: Default::default(),
             last_build: HashMap::new(),
             ctx: cc.egui_ctx.clone(),
         };
@@ -211,6 +214,9 @@ impl LinewrightApp {
             }
             if app.tabs.is_empty() {
                 app.tabs.push(welcome_doc());
+            }
+            if app.settings.check_for_updates {
+                app.check_for_updates(&cc.egui_ctx, false);
             }
         }
         if let Some(e) = settings_err {

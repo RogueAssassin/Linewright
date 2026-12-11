@@ -1,0 +1,27 @@
+%YAML 1.2
+---
+name: Elm
+file_extensions: [elm]
+scope: source.elm.lw
+contexts:
+  main:
+    - match: '\{-'
+      push:
+        - meta_scope: comment.block
+        - match: '-\}'
+          pop: true
+    - match: '--.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: '\b(exposing|import|module|alias|case|else|port|then|type|let|as|if|in|of)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

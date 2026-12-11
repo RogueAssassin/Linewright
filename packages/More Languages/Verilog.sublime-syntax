@@ -1,0 +1,27 @@
+%YAML 1.2
+---
+name: Verilog
+file_extensions: [v, sv, svh, vh]
+scope: source.verilog.lw
+contexts:
+  main:
+    - match: '/\*'
+      push:
+        - meta_scope: comment.block
+        - match: '\*/'
+          pop: true
+    - match: '//.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: '\b(always_comb|endfunction|localparam|always_ff|automatic|endmodule|interface|parameter|endclass|function|generate|unsigned|default|endcase|endtask|forever|initial|integer|negedge|posedge|typedef|always|assign|genvar|module|output|packed|repeat|return|signed|struct|begin|casex|casez|class|inout|input|logic|while|case|else|enum|task|wire|end|for|reg|if)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

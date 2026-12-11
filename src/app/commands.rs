@@ -143,6 +143,8 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("toggle_trim_on_save", "Preferences: Toggle Trim Whitespace on Save", ""),
     ("open_settings", "Preferences: Open Settings File", ""),
     ("show_welcome", "Help: Welcome & Shortcuts", ""),
+    ("check_for_updates", "Help: Check for Updates…", ""),
+    ("toggle_update_check", "Help: Toggle Update Check at Startup", ""),
     ("about", "Help: About Linewright", ""),
 ];
 
@@ -600,6 +602,12 @@ impl LinewrightApp {
                 self.active = self.tabs.len() - 1;
             }
             "about" => self.about_open = true,
+            "check_for_updates" => self.check_for_updates(ctx, true),
+            "toggle_update_check" => {
+                self.settings.check_for_updates = !self.settings.check_for_updates;
+                let state = if self.settings.check_for_updates { "on" } else { "off" };
+                self.set_status(format!("Update check at startup is {state}"));
+            }
             other => self.run_extra(ctx, other),
         }
         if scroll {

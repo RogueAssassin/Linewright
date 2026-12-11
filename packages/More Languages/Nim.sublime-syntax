@@ -1,0 +1,27 @@
+%YAML 1.2
+---
+name: Nim
+file_extensions: [nim, nims, nimble]
+scope: source.nim.lw
+contexts:
+  main:
+    - match: '#\['
+      push:
+        - meta_scope: comment.block
+        - match: '\]#'
+          pop: true
+    - match: '(?:^|(?<=\s))#.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: '\b(converter|interface|continue|distinct|iterator|template|concept|discard|finally|include|except|export|import|method|object|return|static|block|break|const|defer|false|isnot|macro|mixin|notin|raise|tuple|using|while|yield|addr|bind|case|cast|elif|else|enum|from|func|proc|true|type|when|and|asm|div|end|for|let|mod|nil|not|out|ptr|ref|shl|shr|try|var|xor|as|do|if|in|is|of|or)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

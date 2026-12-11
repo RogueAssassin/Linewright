@@ -1,13 +1,49 @@
 name: Installers
 
 # Builds Linewright installers for Windows, macOS and Linux.
-# Started by hand only (Actions tab, or: gh workflow run installers.yml), so tagging a
-# release does not build everything a second time.
+# Started by hand only (Actions tab, or: gh workflow run installers.yml). Tick "publish" to
+# release the version in Cargo.toml once all three builds pass. A version that has already been
+# released is not built again: raise the version first.
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release when all three builds pass
+        type: boolean
+        default: false
+
+# a second run replaces one that is still going
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.read.outputs.number }}
+      released: ${{ steps.read.outputs.released }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          if gh release view "v$number" > /dev/null 2>&1; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::v$number is already released, so nothing was built. Raise the version in Cargo.toml."
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+
   installer:
+    needs: version
+    if: needs.version.outputs.released != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -19,8 +55,11 @@ jobs:
           - os: ubuntu-22.04
             formats: deb,appimage
     runs-on: ${{ matrix.os }}
+    env:
+      # Windows: build the Visual C++ runtime into the program, as servers often lack it
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Linux build libraries
         if: runner.os == 'Linux'
@@ -44,7 +83,50 @@ jobs:
           chmod 755 "$dir/AppRun-x86_64"
       - name: Make installer
         run: cargo packager --release --formats ${{ matrix.formats }}
-      - uses: actions/upload-artifact@v4
+      - name: Check no Visual C++ runtime is needed
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("target\release\linewright.exe"))
+          if ($exe -match 'VCRUNTIME\d+\.dll') { throw "linewright.exe still needs $($Matches[0])" }
+      - uses: actions/upload-artifact@v7
         with:
           name: linewright-${{ runner.os }}
-          path: dist/*
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.deb
+            dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [version, installer]
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: built
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.number }}
+        run: |
+          files=("built/linewright_${VERSION}_x64-setup.exe" "built/Linewright_${VERSION}_aarch64.dmg" "built/linewright_${VERSION}_amd64.deb" "built/linewright_${VERSION}_x86_64.AppImage")
+          for f in "${files[@]}"; do test -f "$f" || { echo "::error::missing $f"; exit 1; }; done
+          {
+            awk -v v="## $VERSION" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md
+            echo '## SHA-256'
+            echo
+            echo '```'
+            (cd built && sha256sum *)
+            echo '```'
+            echo
+            echo 'The installers are not code-signed, so Windows and macOS warn before running them.'
+          } > notes.md
+          gh release create "v$VERSION" "${files[@]}" --title "Linewright $VERSION" --notes-file notes.md --target "$GITHUB_SHA" --latest

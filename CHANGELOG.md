@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.2
+
+* Windows Server: Linewright now starts on servers and virtual machines. It draws with DirectX 12,
+  with a software fallback when there is no graphics card, and no longer needs the Visual C++
+  runtime to be installed.
+* Windows: right-click a file or folder and choose Open with Linewright (on Windows 11 it is under
+  Show more options).
+* Updates: Linewright says when a newer version is out (Help > Check for Updates). On Windows it
+  can download and install it when you click; the download must match GitHub's checksum. Turn the
+  startup check off with Help > Toggle Update Check at Startup.
+* A failure to start now shows a message instead of doing nothing.
+* Colouring for 24 more file types, including Visual Basic, F#, Elixir, Julia, Zig, Terraform,
+  Bicep, GraphQL, CMake, Solidity, assembly, Verilog, VHDL, Fortran, shaders and ignore files, and
+  more extensions for the languages already there.
+
 ## 1.3.0
 
 * Quillforge is now called Linewright, with a new logo. Settings and packages are copied across

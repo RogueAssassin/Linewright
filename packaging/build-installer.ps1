@@ -8,6 +8,8 @@ if (-not (Get-Command cargo-packager -ErrorAction SilentlyContinue)) {
 if (-not $env:LW_SIGN_THUMBPRINT) {
     Write-Warning 'LW_SIGN_THUMBPRINT is not set: this installer will NOT be signed. Do not distribute it.'
 }
+# Visual C++ builds: put the runtime inside the program, as Windows servers often lack it.
+$env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
 $env:PATH = "$PSScriptRoot$([IO.Path]::PathSeparator)$env:PATH"
 # NSIS ignores a failed uninstaller signature, so count what actually got signed.
 $env:LW_SIGN_LOG = Join-Path ([IO.Path]::GetTempPath()) "lw-signed-$PID.log"

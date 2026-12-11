@@ -1,0 +1,27 @@
+%YAML 1.2
+---
+name: F#
+file_extensions: [fs, fsx, fsi]
+scope: source.fsharp.lw
+contexts:
+  main:
+    - match: '\(\*'
+      push:
+        - meta_scope: comment.block
+        - match: '\*\)'
+          pop: true
+    - match: '//.*$'
+      scope: comment.line
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: '\b(exception|interface|namespace|abstract|delegate|downcast|function|internal|override|default|finally|inherit|mutable|private|assert|downto|extern|global|inline|member|module|public|return|select|static|struct|upcast|async|begin|class|false|fixed|match|while|yield|base|done|elif|else|lazy|null|open|then|true|type|void|when|with|and|end|for|fun|let|new|not|rec|try|use|val|as|do|if|in|of|or|to)\b'
+      scope: keyword.control
+    - match: '\b(0[xX][0-9a-fA-F_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Za-z_]\w*(?=\s*\()'
+      scope: entity.name.function

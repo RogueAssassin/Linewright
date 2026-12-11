@@ -46,7 +46,7 @@ A fast, free, open-source code editor with Sublime Text-compatible packages, wri
 
 **Languages and tools**
 
-* 68 built-in languages, plus TypeScript, TSX/JSX, TOML/INI, Kotlin, Swift, Dart, Dockerfile, SCSS/LESS and XML project files
+* Colouring for about 100 languages, including C#, PowerShell, SQF, TypeScript, Python, Rust, Go, Kotlin, Swift, F#, Visual Basic, Elixir, Zig, Julia, Terraform, Bicep, GraphQL, CMake, Solidity, assembly and shaders
 * Run or build the current file, with clickable errors in the output panel
 * PowerShell and C# diagnostics
 
@@ -70,11 +70,15 @@ A fast, free, open-source code editor with Sublime Text-compatible packages, wri
 ## Download
 
 Get the installers from the [latest release](https://github.com/RogueAssassin/Linewright/releases/latest).
+From 1.3.2, Linewright checks GitHub for a newer version when it starts and tells you if there is
+one. Nothing is installed unless you click, and the check can be turned off in the Help menu
+(`"check_for_updates": false` in the settings file).
+
 Releases up to 1.2.3 were published under the earlier name, Quillforge, and their files say so.
 
 | System | File | Install |
 |---|---|---|
-| Windows 10/11, x64 | `linewright_<version>_x64-setup.exe` | Run it. Installs to Program Files (needs administrator rights); `/S` for silent |
+| Windows 10/11 and Server 2016 or later, x64 | `linewright_<version>_x64-setup.exe` | Run it. Installs to Program Files (needs administrator rights); `/S` for silent. Adds Open with Linewright to the right-click menu |
 | macOS 11+, Apple Silicon | `Linewright_<version>_aarch64.dmg` | Open it and drag Linewright to Applications |
 | Debian / Ubuntu, x86_64 | `linewright_<version>_amd64.deb` | `sudo apt install ./linewright_<version>_amd64.deb` |
 | Other Linux, x86_64 | `linewright_<version>_x86_64.AppImage` | `chmod +x` the file, then run it |

@@ -86,7 +86,8 @@ Installers are made with cargo-packager (settings in `Cargo.toml` under
 | Linux | `./packaging/build-installer.sh` | `.deb`, `.AppImage` |
 
 Or let GitHub build all three: run the workflow in `.github/workflows/installers.yml` from the
-Actions tab and it uploads each installer. Tagging a release does not start a build.
+Actions tab. Tick **publish** to release the version in `Cargo.toml` when all three pass. A version
+that is already released is not built again.
 
 ### Signing the Windows installer
 
