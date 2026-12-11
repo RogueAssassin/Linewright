@@ -1,11 +1,10 @@
 name: Installers
 
 # Builds Linewright installers for Windows, macOS and Linux.
-# Push a tag like v1.3.0, or run it from the Actions tab.
+# Started by hand only (Actions tab, or: gh workflow run installers.yml), so tagging a
+# release does not build everything a second time.
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
 
 jobs:
   installer:

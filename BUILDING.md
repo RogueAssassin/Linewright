@@ -85,8 +85,8 @@ Installers are made with cargo-packager (settings in `Cargo.toml` under
 | macOS | `./packaging/build-installer.sh` | `Linewright.app`, `.dmg` |
 | Linux | `./packaging/build-installer.sh` | `.deb`, `.AppImage` |
 
-Or let GitHub build all three: push a tag like `v1.3.0` and the workflow in
-`.github/workflows/installers.yml` uploads each installer.
+Or let GitHub build all three: run the workflow in `.github/workflows/installers.yml` from the
+Actions tab and it uploads each installer. Tagging a release does not start a build.
 
 ### Signing the Windows installer
 
