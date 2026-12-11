@@ -7,6 +7,7 @@ mod completion;
 mod extras;
 mod package_ui;
 mod panels;
+mod split;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -87,7 +88,7 @@ struct Shot {
     requested: bool,
 }
 
-pub struct QuillApp {
+pub struct LinewrightApp {
     settings: Settings,
     theme: Theme,
     tabs: Vec<Document>,
@@ -103,6 +104,11 @@ pub struct QuillApp {
     status: Option<(String, f64)>,
     editor: EditorState,
     editor_id: Id,
+    /// The tab shown in the second pane, if the editor is split.
+    split: Option<u64>,
+    split_on_right: bool,
+    other_editor: EditorState,
+    last_active: u64,
     shot: Option<Shot>,
     frames: u64,
     last_disk_check: f64,
@@ -135,8 +141,8 @@ const OVERLAY_INPUT: &str = "overlay-input";
 const FIND_INPUT: &str = "find-input";
 const REPLACE_INPUT: &str = "replace-input";
 
-impl QuillApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, screenshot: Option<PathBuf>, files: Vec<PathBuf>) -> QuillApp {
+impl LinewrightApp {
+    pub fn new(cc: &eframe::CreationContext<'_>, screenshot: Option<PathBuf>, files: Vec<PathBuf>) -> LinewrightApp {
         install_fonts(&cc.egui_ctx);
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         let (settings, settings_err) = if screenshot.is_some() { (Settings::default(), None) } else { Settings::load() };
@@ -145,7 +151,7 @@ impl QuillApp {
         // packages first: their syntaxes join the built-in ones before any file is opened
         let (packages, syntaxes) = crate::packages::load(&settings.ignored_packages);
         crate::highlight::install(crate::highlight::Registry::build(syntaxes));
-        let mut app = QuillApp {
+        let mut app = LinewrightApp {
             settings,
             theme,
             tabs: Vec::new(),
@@ -160,7 +166,11 @@ impl QuillApp {
             output: Output::default(),
             status: None,
             editor: EditorState::default(),
-            editor_id: Id::new("quillforge-editor"),
+            editor_id: Id::new("linewright-editor"),
+            split: None,
+            split_on_right: true,
+            other_editor: EditorState::default(),
+            last_active: 0,
             shot: screenshot.map(|path| Shot { path, requested: false }),
             frames: 0,
             last_disk_check: 0.0,
@@ -463,8 +473,8 @@ impl QuillApp {
         a.bookmarks.insert(11);
         self.tabs = vec![a, b, p, c];
         self.active = 0;
-        // for checking other screens: QUILLFORGE_DEMO="tab=1,packages"
-        let demo = std::env::var("QUILLFORGE_DEMO").unwrap_or_default();
+        // for checking other screens: LINEWRIGHT_DEMO="tab=1,packages"
+        let demo = std::env::var("LINEWRIGHT_DEMO").unwrap_or_default();
         for part in demo.split(',') {
             if let Some(n) = part.strip_prefix("tab=").and_then(|n| n.parse::<usize>().ok()) {
                 self.active = n.min(self.tabs.len() - 1);
@@ -558,16 +568,27 @@ impl QuillApp {
     }
 }
 
-impl eframe::App for QuillApp {
+impl eframe::App for LinewrightApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frames += 1;
         let now = self.started.elapsed().as_secs_f64();
         self.handle_screenshot(ctx);
+        // files and folders dropped onto the window
+        for f in ctx.input(|i| i.raw.dropped_files.clone()) {
+            match f.path {
+                Some(p) if p.is_dir() => self.open_folder(p),
+                Some(p) => {
+                    self.open_path(&p);
+                }
+                None => {}
+            }
+        }
         if self.tabs.is_empty() {
             let d = self.new_doc();
             self.tabs.push(d);
         }
         self.active = self.active.min(self.tabs.len() - 1);
+        self.sync_split();
 
         // closing the window
         if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close {
@@ -622,7 +643,7 @@ impl eframe::App for QuillApp {
         }
 
         let d = &self.tabs[self.active];
-        let title = format!("{}{} — Quillforge Code Editor", if d.is_dirty() { "● " } else { "" }, d.title());
+        let title = format!("{}{} — Linewright Code Editor", if d.is_dirty() { "● " } else { "" }, d.title());
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
@@ -632,7 +653,7 @@ impl eframe::App for QuillApp {
 
 // ---------------------------------------------------------------- helpers
 
-/// Extra folders Quillforge skips when indexing (its own addition: the original relies on .gitignore).
+/// Extra folders Linewright skips when indexing (its own addition: the original relies on .gitignore).
 const SKIP_DIRS: &[&str] = &["node_modules", "target", "bin", "obj", "dist", "build", ".venv", "venv", "__pycache__", ".idea", ".vs", ".next"];
 
 fn read_dir_sorted(dir: &Path) -> Vec<(PathBuf, bool)> {
@@ -688,7 +709,7 @@ fn install_fonts(ctx: &egui::Context) {
 }
 
 fn welcome_doc() -> Document {
-    let text = "# Welcome to Quillforge Code Editor\n\nThe name: a quill is what writing was done with, and a forge is where things are made. Quillforge is where you write and build code.\n\nA fast, free code editor. No account, no licence key, no reminders to buy.\n\n## Get around\n\n- Ctrl+P          go to any file in the open folder (add :42 for a line, @name for a symbol)\n- Ctrl+Shift+P    run any command by typing part of its name\n- Ctrl+R          go to a function, class or heading in this file\n- Ctrl+G          go to a line number\n- F12 / Alt+-     go to a definition / jump back\n- Ctrl+Q          record a macro; Ctrl+Shift+Q plays it\n- Alt+. / Alt+,   next / previous unsaved change\n- Ctrl+Tab        next tab\n\n## Edit faster\n\n- Ctrl+D          select the word, press again to add the next match (multiple cursors)\n- Alt+F3          select every match at once\n- Ctrl+click      add another cursor; Alt+drag selects a column\n- Ctrl+Alt+Up/Down add a cursor above or below\n- Ctrl+Shift+L    split a selection into one cursor per line\n- Ctrl+/          comment or uncomment lines\n- Ctrl+Shift+D    duplicate line; Ctrl+Shift+K delete line\n- Ctrl+Shift+Up/Down move lines\n- Ctrl+Shift+J    join lines; F9 sort lines\n- Ctrl+M          jump to the matching bracket\n\n## Find\n\n- Ctrl+F / Ctrl+H find / replace (regular expressions, match case, whole word)\n- F3 / Shift+F3   next / previous match\n- Ctrl+Shift+F    search every file in the open folder\n\n## Extras\n\n- Ctrl+B          run the current file (Python, JavaScript, Go, PowerShell, Batch, Rust, ...)\n- Ctrl+F2 / F2    bookmark a line / jump to the next bookmark\n- Shift+F11       distraction free writing\n- Ctrl+= / Ctrl+- bigger / smaller text\n- Your open tabs and unsaved work come back next time you start.\n\n## Packages\n\n- Tools > Packages > Package Manager: see, turn off, add or remove packages\n- Packages use the same files as Sublime Text packages: .sublime-syntax, .tmLanguage, .sublime-snippet, .sublime-completions, .sublime-build, .sublime-settings, menus\n- Type a snippet's trigger and press Tab; Tab again moves to the next field\n- Ctrl+Shift+B picks which build system runs the file\n- Code Diagnostics checks PowerShell and C# files when you save them\n";
+    let text = "# Welcome to Linewright Code Editor\n\nThe name: a wright is a maker, so a linewright is a maker of lines. Linewright is where you write and build code.\n\nA fast, free code editor. No account, no licence key, no reminders to buy.\n\n## Get around\n\n- Ctrl+P          go to any file in the open folder (add :42 for a line, @name for a symbol)\n- Ctrl+Shift+P    run any command by typing part of its name\n- Ctrl+R          go to a function, class or heading in this file\n- Ctrl+G          go to a line number\n- F12 / Alt+-     go to a definition / jump back\n- Ctrl+Q          record a macro; Ctrl+Shift+Q plays it\n- Alt+. / Alt+,   next / previous unsaved change\n- Ctrl+Tab        next tab\n\n## Edit faster\n\n- Ctrl+D          select the word, press again to add the next match (multiple cursors)\n- Alt+F3          select every match at once\n- Ctrl+click      add another cursor; Alt+drag selects a column\n- Ctrl+Alt+Up/Down add a cursor above or below\n- Ctrl+Shift+L    split a selection into one cursor per line\n- Ctrl+/          comment or uncomment lines\n- Ctrl+Shift+D    duplicate line; Ctrl+Shift+K delete line\n- Ctrl+Shift+Up/Down move lines\n- Ctrl+Shift+J    join lines; F9 sort lines\n- Ctrl+M          jump to the matching bracket\n- Ctrl+Shift+[ ] fold / unfold a block\n- Alt+Z           word wrap; Ctrl+\\ split the editor\n\n## Find\n\n- Ctrl+F / Ctrl+H find / replace (regular expressions, match case, whole word)\n- F3 / Shift+F3   next / previous match\n- Ctrl+Shift+F    search every file in the open folder\n\n## Extras\n\n- Ctrl+B          run the current file (Python, JavaScript, Go, PowerShell, Batch, Rust, ...)\n- Ctrl+F2 / F2    bookmark a line / jump to the next bookmark\n- Shift+F11       distraction free writing\n- Ctrl+= / Ctrl+- bigger / smaller text\n- Your open tabs and unsaved work come back next time you start.\n\n## Packages\n\n- Tools > Packages > Package Manager: see, turn off, add or remove packages\n- Packages use the same files as Sublime Text packages: .sublime-syntax, .tmLanguage, .sublime-snippet, .sublime-completions, .sublime-build, .sublime-settings, menus\n- Type a snippet's trigger and press Tab; Tab again moves to the next field\n- Ctrl+Shift+B picks which build system runs the file\n- Code Diagnostics checks PowerShell and C# files when you save them\n";
     let mut d = Document::from_text(text, "Markdown");
     d.untitled_name = "Welcome".into();
     d

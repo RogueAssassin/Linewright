@@ -32,11 +32,11 @@ contexts:
   comments:
     - match: '//.*$'
       scope: comment.line.double-slash.cs
-    - match: '/\\*'
+    - match: '/\*'
       scope: punctuation.definition.comment.begin.cs
       push:
         - meta_scope: comment.block.cs
-        - match: '\\*/'
+        - match: '\*/'
           scope: punctuation.definition.comment.end.cs
           pop: true
   strings:
@@ -53,7 +53,7 @@ contexts:
       scope: punctuation.definition.string.begin.cs
       push:
         - meta_scope: string.quoted.double.cs
-        - match: '\\\\.'
+        - match: '\\.'
           scope: constant.character.escape.cs
         - match: '"'
           scope: punctuation.definition.string.end.cs
@@ -62,7 +62,7 @@ contexts:
       scope: punctuation.definition.string.begin.cs
       push:
         - meta_scope: string.quoted.single.cs
-        - match: '\\\\.'
+        - match: '\\.'
           scope: constant.character.escape.cs
         - match: "'"
           scope: punctuation.definition.string.end.cs

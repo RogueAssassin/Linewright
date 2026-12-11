@@ -1,0 +1,59 @@
+%YAML 1.2
+---
+name: TypeScript
+file_extensions: [ts, mts, cts]
+scope: source.ts.qf
+contexts:
+  main:
+    - include: comments
+    - match: "`"
+      push:
+        - meta_scope: string.quoted.template
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '\$\{[^}]*\}'
+          scope: variable.other
+        - match: "`"
+          pop: true
+    - include: strings
+    - match: '\b(const|let|var|function|class|interface|type|enum|namespace|extends|implements|public|private|protected|readonly|static|abstract|declare|keyof|string|number|boolean|any|unknown|never|void|object)\b'
+      scope: storage.type
+    - match: '\b(if|else|switch|case|default|for|while|do|break|continue|return|yield|try|catch|finally|throw|await|async|new|delete|typeof|instanceof|in|of|import|export|from|as)\b'
+      scope: keyword.control
+    - match: '\b(true|false|null|undefined|this|super)\b'
+      scope: constant.language
+    - include: common
+  comments:
+    - match: '//.*$'
+      scope: comment.line.double-slash
+    - match: '/\*'
+      push:
+        - meta_scope: comment.block
+        - match: '\*/'
+          pop: true
+  strings:
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: "'"
+      push:
+        - meta_scope: string.quoted.single
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: "'|$"
+          pop: true
+  common:
+    - match: '\b(0[xX][0-9A-Fa-f_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?[fFlLn]?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Z][A-Za-z0-9_]*\b'
+      scope: support.type
+    - match: '\b[a-z_][A-Za-z0-9_]*(?=\s*\()'
+      scope: entity.name.function
+    - match: '=>|->|==|!=|<=|>=|&&|\|\||[-+*/%=&|^!<>?:]'
+      scope: keyword.operator
+    - match: '[{}()\[\];,.]'
+      scope: punctuation.section

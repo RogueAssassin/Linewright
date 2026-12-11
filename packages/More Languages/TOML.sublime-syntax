@@ -1,0 +1,31 @@
+%YAML 1.2
+---
+name: TOML and INI
+file_extensions: [toml, ini, cfg, conf, properties, editorconfig, .editorconfig, env, .env]
+scope: source.toml.qf
+contexts:
+  main:
+    - match: '^\s*[#;].*$'
+      scope: comment.line
+    - match: '^\s*\[+[^\]]*\]+'
+      scope: entity.name.section
+    - match: '^\s*[^=:\s#;\[][^=:]*?(?=\s*[=:])'
+      scope: variable.parameter
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: "'"
+      push:
+        - meta_scope: string.quoted.single
+        - match: "'|$"
+          pop: true
+    - match: '\s#.*$'
+      scope: comment.line
+    - match: '\b(true|false|yes|no|on|off)\b'
+      scope: constant.language
+    - match: '\b\d{4}-\d\d-\d\d([T ][\d:.+Z-]+)?|\b\d+(\.\d+)*\b'
+      scope: constant.numeric

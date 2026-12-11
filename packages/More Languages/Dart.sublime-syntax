@@ -1,0 +1,50 @@
+%YAML 1.2
+---
+name: Dart
+file_extensions: [dart]
+scope: source.dart.qf
+contexts:
+  main:
+    - include: comments
+    - include: strings
+    - match: '\b(var|final|const|late|class|mixin|enum|extension|typedef|abstract|extends|implements|with|static|import|export|part|library|required|void|int|double|bool|num|dynamic|get|set|factory)\b'
+      scope: storage.type
+    - match: '\b(if|else|switch|case|default|for|while|do|return|break|continue|try|catch|on|finally|throw|rethrow|await|async|yield|in|is|as|new)\b'
+      scope: keyword.control
+    - match: '\b(true|false|null|this|super)\b'
+      scope: constant.language
+    - include: common
+  comments:
+    - match: '//.*$'
+      scope: comment.line.double-slash
+    - match: '/\*'
+      push:
+        - meta_scope: comment.block
+        - match: '\*/'
+          pop: true
+  strings:
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: '"|$'
+          pop: true
+    - match: "'"
+      push:
+        - meta_scope: string.quoted.single
+        - match: '\\.'
+          scope: constant.character.escape
+        - match: "'|$"
+          pop: true
+  common:
+    - match: '\b(0[xX][0-9A-Fa-f_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?[fFlLn]?)\b'
+      scope: constant.numeric
+    - match: '\b[A-Z][A-Za-z0-9_]*\b'
+      scope: support.type
+    - match: '\b[a-z_][A-Za-z0-9_]*(?=\s*\()'
+      scope: entity.name.function
+    - match: '=>|->|==|!=|<=|>=|&&|\|\||[-+*/%=&|^!<>?:]'
+      scope: keyword.operator
+    - match: '[{}()\[\];,.]'
+      scope: punctuation.section

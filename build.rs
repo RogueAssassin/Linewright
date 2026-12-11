@@ -8,12 +8,14 @@ fn main() {
     // SOURCE_DATE_EPOCH lets reproducible builds pin the date
     let secs = std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or_else(|| SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0));
     let (y, m, d) = civil_from_days((secs / 86_400) as i64);
-    println!("cargo:rustc-env=QF_TARGET={target}");
-    println!("cargo:rustc-env=QF_PROFILE={profile}");
-    println!("cargo:rustc-env=QF_BUILD_DATE={y:04}-{m:02}-{d:02}");
+    println!("cargo:rustc-env=LW_TARGET={target}");
+    println!("cargo:rustc-env=LW_PROFILE={profile}");
+    println!("cargo:rustc-env=LW_BUILD_DATE={y:04}-{m:02}-{d:02}");
     println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
     println!("cargo:rerun-if-changed=Cargo.toml");
     println!("cargo:rerun-if-changed=src");
+    // the built-in packages are compiled in
+    println!("cargo:rerun-if-changed=packages");
     windows_resources();
 }
 
@@ -26,18 +28,18 @@ fn windows_resources() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set("CompanyName", "Stephen Feil (RogueAssassin)")
-        .set("ProductName", "Quillforge")
-        .set("FileDescription", "Quillforge Code Editor")
+        .set("ProductName", "Linewright")
+        .set("FileDescription", "Linewright Code Editor")
         .set("LegalCopyright", "Copyright (c) 2026 Stephen Feil (RogueAssassin)")
-        .set("OriginalFilename", "quillforge.exe")
+        .set("OriginalFilename", "linewright.exe")
         // shown by Explorer, the Start menu, shortcuts and the installed-apps list
-        .set_icon("packaging/icons/quillforge.ico");
-    println!("cargo:rerun-if-changed=packaging/icons/quillforge.ico");
-    // The GNU toolchain needs MinGW's windres and ar; set QF_WINDRES / QF_AR if they aren't on PATH.
-    if let Ok(windres) = std::env::var("QF_WINDRES") {
+        .set_icon("packaging/icons/linewright.ico");
+    println!("cargo:rerun-if-changed=packaging/icons/linewright.ico");
+    // The GNU toolchain needs MinGW's windres and ar; set LW_WINDRES / LW_AR if they aren't on PATH.
+    if let Ok(windres) = std::env::var("LW_WINDRES") {
         res.set_windres_path(&windres);
     }
-    if let Ok(ar) = std::env::var("QF_AR") {
+    if let Ok(ar) = std::env::var("LW_AR") {
         res.set_ar_path(&ar);
     }
     res.compile().expect("embedding Windows version resources");

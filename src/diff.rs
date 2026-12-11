@@ -134,7 +134,7 @@ mod document_tests {
 
     #[test]
     fn revert_puts_the_saved_lines_back() {
-        let path = std::env::temp_dir().join(format!("qf-revert-{}.txt", std::process::id()));
+        let path = std::env::temp_dir().join(format!("lw-revert-{}.txt", std::process::id()));
         std::fs::write(&path, "one\ntwo\nthree\n").unwrap();
         let mut d = Document::load(&path).unwrap();
         assert!(d.changes().is_empty());
@@ -145,5 +145,50 @@ mod document_tests {
         assert!(d.revert_change());
         assert!(d.changes().is_empty() && !d.is_dirty());
         let _ = std::fs::remove_file(path);
+    }
+}
+
+/// The differences as text with a few lines of context, the way `diff -u` writes them.
+pub fn unified(old: &[Line], new: &[Line]) -> String {
+    const CONTEXT: usize = 3;
+    let mut hunks = diff(old, new).into_iter().peekable();
+    let mut out = String::new();
+    let push = |out: &mut String, mark: char, line: &[char]| {
+        out.push(mark);
+        out.extend(line);
+        out.push('\n');
+    };
+    while let Some(first) = hunks.next() {
+        // changes close together share one block
+        let mut block = vec![first];
+        while let Some(next) = hunks.next_if(|h| h.start <= block[block.len() - 1].start + block[block.len() - 1].len + 2 * CONTEXT) {
+            block.push(next);
+        }
+        let end = block[block.len() - 1];
+        let lead = CONTEXT.min(block[0].start).min(block[0].old_start);
+        let trail = CONTEXT.min(new.len() - end.start - end.len).min(old.len() - end.old_start - end.old_len);
+        let (a, b) = (block[0].old_start - lead, block[0].start - lead);
+        let (an, bn) = (end.old_start + end.old_len + trail - a, end.start + end.len + trail - b);
+        out.push_str(&format!("@@ -{},{an} +{},{bn} @@\n", a + 1, b + 1));
+        let mut at = b;
+        for h in block {
+            new[at..h.start].iter().for_each(|l| push(&mut out, ' ', l));
+            old[h.old_start..h.old_start + h.old_len].iter().for_each(|l| push(&mut out, '-', l));
+            new[h.start..h.start + h.len].iter().for_each(|l| push(&mut out, '+', l));
+            at = h.start + h.len;
+        }
+        new[at..b + bn].iter().for_each(|l| push(&mut out, ' ', l));
+    }
+    out
+}
+
+#[cfg(test)]
+mod unified_tests {
+    #[test]
+    fn a_changed_line_with_its_neighbours() {
+        let lines = |s: &str| s.split('\n').map(|l| std::rc::Rc::new(l.chars().collect())).collect::<Vec<_>>();
+        let out = super::unified(&lines("a\nb\nc\nd\ne\nf"), &lines("a\nb\nc\nD\ne\nf"));
+        assert_eq!(out, "@@ -1,6 +1,6 @@\n a\n b\n c\n-d\n+D\n e\n f\n");
+        assert_eq!(super::unified(&lines("x"), &lines("x")), "");
     }
 }

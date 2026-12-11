@@ -42,7 +42,7 @@ fn recordable(id: &str) -> bool {
     IDS.contains(&id)
 }
 
-impl QuillApp {
+impl LinewrightApp {
     pub(crate) fn record(&mut self, step: Step) {
         if let Some(steps) = &mut self.recording {
             steps.push(step);

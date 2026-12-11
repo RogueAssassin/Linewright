@@ -11,7 +11,7 @@ use super::*;
 use crate::editor::CommentMarks;
 use crate::packages::{self, BuildSystem, Origin, PackageCommand};
 
-impl QuillApp {
+impl LinewrightApp {
     pub(crate) fn reload_packages(&mut self) {
         let (set, syntaxes) = packages::load(&self.settings.ignored_packages);
         crate::highlight::install(crate::highlight::Registry::build(syntaxes));
@@ -157,7 +157,7 @@ impl QuillApp {
         };
         match id {
             Some(id) if Self::known_command(&id) => self.run(ctx, &id),
-            _ => self.set_status(format!("“{}” comes from a Python plugin, which Quillforge doesn't run", c.command)),
+            _ => self.set_status(format!("“{}” comes from a Python plugin, which Linewright doesn't run", c.command)),
         }
     }
 

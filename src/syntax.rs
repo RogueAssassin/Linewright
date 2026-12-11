@@ -51,6 +51,8 @@ fn specs() -> Vec<Spec> {
         Spec { name: "Python", ext: &["py", "pyw", "pyi"], line: Some("#"), block: None, sym: Some(r"^\s*(?:async\s+)?(?:def|class)\s+([A-Za-z_]\w*)"), build: Some(if cfg!(windows) { "python -u {file}" } else { "python3 -u {file}" }), ..BASE },
         Spec { name: "Rust", ext: &["rs"], quotes: "\"", sym: Some(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+|const\s+|unsafe\s+)*(?:fn|struct|enum|trait|impl|mod|type|union|macro_rules!)\s+([A-Za-z_]\w*)"), build: Some("cargo run"), ..BASE },
         Spec { name: "Go", ext: &["go"], quotes: "\"'`", sym: Some(r"^\s*(?:func(?:\s*\([^)]*\))?|type)\s+([A-Za-z_]\w*)"), build: Some("go run {file}"), ..BASE },
+        Spec { name: "Dart", ext: &["dart"], build: Some("dart run {file}"), ..BASE },
+        Spec { name: "Dockerfile", ext: &["dockerfile"], line: Some("#"), block: None, sym: Some(r"(?i)^\s*FROM\s+(\S+)"), ..BASE },
         Spec { name: "Swift", ext: &["swift"], quotes: "\"", ..BASE },
         Spec { name: "PHP", ext: &["php"], build: Some("php {file}"), ..BASE },
         Spec { name: "Ruby", ext: &["rb", "rake", "gemspec"], line: Some("#"), block: None, sym: Some(r"^\s*(?:def|class|module)\s+([A-Za-z_][\w\.]*)"), build: Some("ruby {file}"), ..BASE },

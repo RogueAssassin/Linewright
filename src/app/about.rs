@@ -1,4 +1,4 @@
-//! The About Quillforge window: who made it, version and build details, what it does.
+//! The About Linewright window: who made it, version and build details, what it does.
 
 use eframe::egui::{self, RichText, Vec2};
 
@@ -7,11 +7,11 @@ use super::*;
 pub const AUTHOR: &str = "Stephen Feil (RogueAssassin)";
 pub const AUTHOR_URL: &str = "https://github.com/RogueAssassin";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const BUILD_DATE: &str = env!("QF_BUILD_DATE");
-pub const TARGET: &str = env!("QF_TARGET");
-pub const PROFILE: &str = env!("QF_PROFILE");
+pub const BUILD_DATE: &str = env!("LW_BUILD_DATE");
+pub const TARGET: &str = env!("LW_TARGET");
+pub const PROFILE: &str = env!("LW_PROFILE");
 
-impl QuillApp {
+impl LinewrightApp {
     pub(crate) fn about_ui(&mut self, ctx: &egui::Context) {
         if !self.about_open {
             return;
@@ -21,10 +21,10 @@ impl QuillApp {
         let languages = reg.names().len();
         let packages_on = self.packages.packages.iter().filter(|p| p.enabled).count();
         let mut open = true;
-        egui::Window::new("About Quillforge").open(&mut open).collapsible(false).resizable(false).default_width(440.0).anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
+        egui::Window::new("About Linewright").open(&mut open).collapsible(false).resizable(false).default_width(440.0).anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
             ui.vertical_centered(|ui| {
                 ui.add_space(4.0);
-                ui.label(RichText::new("Quillforge Code Editor").size(26.0).strong().color(t.accent));
+                ui.label(RichText::new("Linewright Code Editor").size(26.0).strong().color(t.accent));
                 ui.label(RichText::new(format!("Version {VERSION}")).size(14.0).color(t.foreground));
                 ui.add_space(6.0);
                 ui.label(RichText::new("Developed by").size(12.0).color(t.chrome_text));
@@ -57,7 +57,7 @@ impl QuillApp {
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 if ui.button("Copy version details").clicked() {
-                    ui.ctx().copy_text(format!("Quillforge {VERSION} ({BUILD_DATE}, {PROFILE}, {TARGET}) on {} {}", std::env::consts::OS, std::env::consts::ARCH));
+                    ui.ctx().copy_text(format!("Linewright {VERSION} ({BUILD_DATE}, {PROFILE}, {TARGET}) on {} {}", std::env::consts::OS, std::env::consts::ARCH));
                 }
                 if ui.button("Open GitHub page").clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(AUTHOR_URL));

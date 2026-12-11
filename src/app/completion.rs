@@ -21,7 +21,7 @@ struct Item {
     snippet: Option<String>,
 }
 
-impl QuillApp {
+impl LinewrightApp {
     /// The word (or symbol run, for triggers like "/*") just before the caret.
     fn prefix(&self) -> Option<(Pos, String)> {
         let d = &self.tabs[self.active];
@@ -178,9 +178,23 @@ impl QuillApp {
             })
             .max_by_key(|s| s.trigger.chars().count())
             .cloned();
-        let Some(sn) = best else { return false };
+        let Some(sn) = best else { return self.expand_abbreviation() };
         let start = Pos::new(c.line, c.col - sn.trigger.chars().count());
         self.insert_snippet(&sn.contents, Some(start));
+        true
+    }
+
+    fn expand_abbreviation(&mut self) -> bool {
+        let d = &self.tabs[self.active];
+        if d.language().mode != crate::syntax::Mode::Markup {
+            return false;
+        }
+        let c = d.primary().caret;
+        let before: String = d.lines[c.line][..c.col].iter().collect();
+        let Some(abbr) = crate::abbrev::find(&before) else { return false };
+        let Some(body) = crate::abbrev::expand(abbr) else { return false };
+        let start = Pos::new(c.line, c.col - abbr.chars().count());
+        self.insert_snippet(&body, Some(start));
         true
     }
 

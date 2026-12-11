@@ -224,7 +224,7 @@ mod tests {
     #[test]
     fn runs_the_powershell_check_script() {
         let Some(pwsh) = find_program("pwsh") else { return };
-        let dir = std::env::temp_dir().join(format!("quillforge-diag-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("linewright-diag-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("temp dir");
         let file = dir.join("sample.ps1");
         std::fs::write(&file, "ls\nWrite-Host 'hi'\n").expect("write sample");

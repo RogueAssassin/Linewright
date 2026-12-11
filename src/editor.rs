@@ -7,6 +7,7 @@ use crate::buffer::{Document, Edit, Pos, Sel};
 use crate::settings::Settings;
 use crate::syntax::{is_word_char, Mode};
 use crate::theme::Theme;
+use crate::wrap::Seg;
 
 pub const MINIMAP_WIDTH: f32 = 110.0;
 const MINIMAP_LINE_H: f32 = 2.0;
@@ -114,23 +115,35 @@ impl Layout {
     fn x_for_vis(&self, doc: &Document, vis: usize) -> f32 {
         self.text_left + vis as f32 * self.char_w - doc.scroll_x
     }
-    fn x_for(&self, doc: &Document, p: Pos) -> f32 {
-        self.x_for_vis(doc, doc.visual_col(p.line, p.col))
+    fn y_for_row(&self, doc: &Document, row: usize) -> f32 {
+        self.rect.top() + row as f32 * self.line_h - doc.scroll_y
     }
-    fn y_for(&self, doc: &Document, line: usize) -> f32 {
-        self.rect.top() + line as f32 * self.line_h - doc.scroll_y
+    /// Top left of the character cell at a position.
+    fn point(&self, doc: &Document, p: Pos) -> Pos2 {
+        Pos2::new(self.x_for_vis(doc, doc.row_col(p)), self.y_for_row(doc, doc.row_of(p)))
+    }
+    fn x_in(&self, doc: &Document, seg: &Seg, col: usize) -> f32 {
+        self.x_for_vis(doc, doc.visual_col(seg.line, col).saturating_sub(doc.visual_col(seg.line, seg.start)))
+    }
+    /// The part of a line's `from..to` that is on this row.
+    fn span_rect(&self, doc: &Document, seg: &Seg, from: usize, to: usize) -> Option<Rect> {
+        let (a, z) = (from.max(seg.start), to.min(seg.end));
+        (a < z).then(|| {
+            let y = self.y_for_row(doc, seg.row);
+            let x0 = self.x_in(doc, seg, a);
+            Rect::from_min_max(Pos2::new(x0, y), Pos2::new(self.x_in(doc, seg, z).max(x0 + 2.0), y + self.line_h))
+        })
     }
     fn pos_at(&self, doc: &Document, pt: Pos2) -> Pos {
         let line = ((pt.y - self.rect.top() + doc.scroll_y) / self.line_h).floor();
         if line < 0.0 {
             return Pos::default();
         }
-        let line = line as usize;
-        if line >= doc.line_count() {
+        let row = line as usize;
+        if row >= doc.rows() {
             return doc.doc_end();
         }
-        let vis = self.vis_at(doc, pt);
-        Pos::new(line, doc.col_from_visual(line, vis))
+        doc.pos_on_row(row, self.vis_at(doc, pt))
     }
     fn vis_at(&self, doc: &Document, pt: Pos2) -> usize {
         ((pt.x - self.text_left + doc.scroll_x) / self.char_w).round().max(0.0) as usize
@@ -140,20 +153,27 @@ impl Layout {
 /// How far the view can scroll: to the end of the text, plus `scroll_past_end`
 /// (0..1) of a view height less one line, so 1.0 lets the last line reach the top.
 pub fn max_scroll_y(doc: &Document, st: &EditorState, settings: &Settings) -> f32 {
-    let content = doc.line_count() as f32 * st.line_h;
+    let content = doc.rows() as f32 * st.line_h;
     let past = settings.scroll_past_end.clamp(0.0, 1.0) * (st.view_h - st.line_h).max(0.0);
     (content - st.view_h + past).max(0.0)
 }
 
 pub fn ensure_caret_visible(doc: &mut Document, st: &EditorState, settings: &Settings) {
+    doc.sync_folds();
+    doc.refresh_rows();
     let c = doc.primary().caret;
-    let top = c.line as f32 * st.line_h;
+    let top = doc.row_of(c) as f32 * st.line_h;
     // the original keeps `scroll_context_lines` (default 0) lines around the caret
     let margin = (settings.scroll_context_lines as f32 * st.line_h).min(st.view_h / 4.0);
     if top - margin < doc.scroll_y {
         doc.scroll_y = (top - margin).max(0.0);
     } else if top + st.line_h + margin > doc.scroll_y + st.view_h {
         doc.scroll_y = (top + st.line_h + margin - st.view_h).min(max_scroll_y(doc, st, settings)).max(0.0);
+    }
+    // wrapped text never scrolls sideways
+    if doc.wrap.cols > 0 {
+        doc.scroll_x = 0.0;
+        return;
     }
     let x = doc.visual_col(c.line, c.col) as f32 * st.char_w;
     let w = st.view_w;
@@ -165,8 +185,10 @@ pub fn ensure_caret_visible(doc: &mut Document, st: &EditorState, settings: &Set
 }
 
 pub fn center_on_caret(doc: &mut Document, st: &EditorState, settings: &Settings) {
+    doc.sync_folds();
+    doc.refresh_rows();
     let c = doc.primary().caret;
-    doc.scroll_y = (c.line as f32 * st.line_h - st.view_h / 2.0 + st.line_h).clamp(0.0, max_scroll_y(doc, st, settings));
+    doc.scroll_y = (doc.row_of(c) as f32 * st.line_h - st.view_h / 2.0 + st.line_h).clamp(0.0, max_scroll_y(doc, st, settings));
     ensure_caret_visible(doc, st, settings);
 }
 
@@ -196,7 +218,7 @@ pub fn show(
     st.row_h = row_h;
 
     let digits = doc.line_count().to_string().len().max(3) as f32;
-    let gutter_w = if settings.show_line_numbers { digits * st.char_w + 34.0 } else { 20.0 };
+    let gutter_w = if settings.show_line_numbers { digits * st.char_w + 46.0 } else { 34.0 };
     let map_w = if settings.show_minimap { MINIMAP_WIDTH } else { 0.0 };
     let lay = Layout {
         rect,
@@ -210,6 +232,13 @@ pub fn show(
     st.view_h = rect.height();
     st.view_w = lay.text_right - lay.text_left;
 
+    doc.wrap.cols = if settings.word_wrap { ((st.view_w / st.char_w) as usize).saturating_sub(2).max(10) } else { 0 };
+    if settings.word_wrap {
+        doc.scroll_x = 0.0;
+    }
+    doc.sync_folds();
+    doc.refresh_rows();
+    let outline = doc.outline();
     let mut menu_cmd = None;
     handle_mouse(ui, &response, doc, st, settings, &lay);
     st.hovered = response.hovered() && ui.input(|i| i.pointer.hover_pos()).is_some_and(|p| p.x >= lay.map_left && p.x < lay.rect.right() - SCROLLBAR_W);
@@ -221,6 +250,8 @@ pub fn show(
             ("Select All", "select_all"),
             ("Toggle Comment", "toggle_comment"),
             ("Toggle Bookmark", "toggle_bookmark"),
+            ("Fold", "fold"),
+            ("Unfold", "unfold"),
         ] {
             if ui.button(label).clicked() {
                 menu_cmd = Some(cmd);
@@ -229,38 +260,39 @@ pub fn show(
         }
     });
 
-    let max = max_scroll_y(doc, st, settings);
-    doc.scroll_y = doc.scroll_y.clamp(0.0, max);
     doc.scroll_x = doc.scroll_x.max(0.0);
 
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, theme.background);
 
-    let first = (doc.scroll_y / st.line_h).floor().max(0.0) as usize;
+    doc.refresh_rows();
+    let max = max_scroll_y(doc, st, settings);
+    doc.scroll_y = doc.scroll_y.clamp(0.0, max);
+    let first_row = (doc.scroll_y / st.line_h).floor().max(0.0) as usize;
     let visible = (rect.height() / st.line_h).ceil() as usize + 1;
-    let last = (first + visible).min(doc.line_count().saturating_sub(1));
+    let last_row = (first_row + visible).min(doc.rows().saturating_sub(1));
+    let shown: Vec<Seg> = (first_row..=last_row).map(|r| doc.segment(r)).collect();
+    let first = shown.first().map_or(0, |s| s.line);
+    let last = shown.last().map_or(0, |s| s.line);
     let caret_lines: Vec<usize> = doc.sels.iter().map(|s| s.caret.line).collect();
 
     let text_clip = Rect::from_min_max(Pos2::new(rect.left() + gutter_w, rect.top()), Pos2::new(lay.text_right, rect.bottom()));
     let tp = painter.with_clip_rect(text_clip);
 
     if settings.highlight_line {
-        for &l in &caret_lines {
-            if l >= first && l <= last {
-                let y = lay.y_for(doc, l);
-                tp.rect_filled(Rect::from_min_size(Pos2::new(text_clip.left(), y), Vec2::new(text_clip.width(), st.line_h)), 0.0, theme.line_highlight);
-            }
+        for seg in shown.iter().filter(|s| caret_lines.contains(&s.line)) {
+            let y = lay.y_for_row(doc, seg.row);
+            tp.rect_filled(Rect::from_min_size(Pos2::new(text_clip.left(), y), Vec2::new(text_clip.width(), st.line_h)), 0.0, theme.line_highlight);
         }
     }
 
     // find highlights
     if let Some(rx) = find.compiled() {
-        for l in first..=last {
-            for (start, len) in line_matches(&rx, &doc.lines[l]) {
-                let x0 = lay.x_for(doc, Pos::new(l, start));
-                let x1 = lay.x_for(doc, Pos::new(l, start + len));
-                let y = lay.y_for(doc, l);
-                tp.rect_filled(Rect::from_min_max(Pos2::new(x0, y), Pos2::new(x1.max(x0 + 2.0), y + st.line_h)), 2.0, theme.find_highlight);
+        for seg in &shown {
+            for (start, len) in line_matches(&rx, &doc.lines[seg.line]) {
+                if let Some(r) = lay.span_rect(doc, seg, start, start + len) {
+                    tp.rect_filled(r, 2.0, theme.find_highlight);
+                }
             }
         }
     }
@@ -271,16 +303,15 @@ pub fn show(
             continue;
         }
         let (a, z) = (s.start(), s.end());
-        for l in a.line.max(first)..=z.line.min(last) {
-            let c0 = if l == a.line { a.col } else { 0 };
-            let c1 = if l == z.line { z.col } else { doc.line_len(l) };
-            let x0 = lay.x_for(doc, Pos::new(l, c0));
-            let mut x1 = lay.x_for(doc, Pos::new(l, c1));
-            if l != z.line {
-                x1 += st.char_w * 0.6;
-            }
-            if x1 > x0 {
-                let y = lay.y_for(doc, l);
+        for seg in shown.iter().filter(|g| g.line >= a.line && g.line <= z.line) {
+            let c0 = if seg.line == a.line { a.col.max(seg.start) } else { seg.start };
+            let c1 = if seg.line == z.line { z.col.min(seg.end) } else { seg.end };
+            // a selection running past the end of a line shows its line break
+            let past = seg.last && seg.line != z.line;
+            if c0 < c1 || (past && c0 <= c1) {
+                let x0 = lay.x_in(doc, seg, c0);
+                let x1 = lay.x_in(doc, seg, c1) + if past { st.char_w * 0.6 } else { 0.0 };
+                let y = lay.y_for_row(doc, seg.row);
                 tp.rect_filled(Rect::from_min_max(Pos2::new(x0, y), Pos2::new(x1, y + st.line_h)), 2.0, theme.selection);
             }
         }
@@ -292,15 +323,14 @@ pub fn show(
         let word: Vec<char> = doc.sel_text(&p).chars().collect();
         if word.len() >= 2 && !word.iter().any(|c| c.is_whitespace()) {
             let whole = word.iter().all(|c| is_word_char(*c));
-            for l in first..=last {
-                let s = &doc.lines[l];
+            for seg in &shown {
+                let s = &doc.lines[seg.line];
                 let mut i = 0;
                 while let Some(h) = Document::find_in_line(s, &word, i, true) {
-                    if (!whole || Document::is_whole_word(s, h, word.len())) && !(l == p.start().line && h == p.start().col) {
-                        let x0 = lay.x_for(doc, Pos::new(l, h));
-                        let x1 = lay.x_for(doc, Pos::new(l, h + word.len()));
-                        let y = lay.y_for(doc, l);
-                        tp.rect_stroke(Rect::from_min_max(Pos2::new(x0, y), Pos2::new(x1, y + st.line_h)), 2.0, Stroke::new(1.0_f32, theme.selection_border), StrokeKind::Inside);
+                    if (!whole || Document::is_whole_word(s, h, word.len())) && !(seg.line == p.start().line && h == p.start().col) {
+                        if let Some(r) = lay.span_rect(doc, seg, h, h + word.len()) {
+                            tp.rect_stroke(r, 2.0, Stroke::new(1.0_f32, theme.selection_border), StrokeKind::Inside);
+                        }
                     }
                     i = h + word.len();
                 }
@@ -311,15 +341,15 @@ pub fn show(
     // indent guides and ruler
     if settings.draw_indent_guides {
         let mut prev = 0;
-        for l in first..=last {
-            let line = &doc.lines[l];
+        for seg in shown.iter().filter(|s| s.start == 0) {
+            let line = &doc.lines[seg.line];
             let blank = line.iter().all(|c| c.is_whitespace());
             let indent = if blank { prev } else { doc.indent_width(line) };
             prev = indent;
             let mut v = doc.tab_size;
             while v < indent {
                 let x = lay.x_for_vis(doc, v) + 1.0;
-                let y = lay.y_for(doc, l);
+                let y = lay.y_for_row(doc, seg.row);
                 tp.line_segment([Pos2::new(x, y), Pos2::new(x, y + st.line_h)], Stroke::new(1.0_f32, theme.indent_guide));
                 v += doc.tab_size;
             }
@@ -333,53 +363,100 @@ pub fn show(
     // text
     let first_vis = ((doc.scroll_x / st.char_w).floor() as usize).saturating_sub(1);
     let span = (st.view_w / st.char_w).ceil() as usize + 3;
-    for l in first..=last {
-        let colors = doc.line_colors(l, theme);
-        let line = doc.lines[l].clone();
-        let job = line_job(doc, &line, &colors, first_vis, span, &font, theme);
+    for seg in &shown {
+        let colors = doc.line_colors(seg.line, theme);
+        let line = doc.lines[seg.line].clone();
+        let base = doc.visual_col(seg.line, seg.start);
+        let part = &line[seg.start..seg.end];
+        let part_colors = colors.get(seg.start..).unwrap_or(&[]);
+        let job = line_job(doc, part, part_colors, base, base + first_vis, span, &font, theme);
+        let y = lay.y_for_row(doc, seg.row);
+        // dots for spaces and arrows for tabs
+        if settings.draw_white_space {
+            let mut v = base;
+            for &ch in part {
+                let next = if ch == '\t' { (v / doc.tab_size + 1) * doc.tab_size } else { v + 1 };
+                let x = lay.x_for_vis(doc, v - base);
+                let mid = y + st.line_h / 2.0;
+                if x > lay.text_right {
+                    break;
+                }
+                if ch == ' ' {
+                    tp.circle_filled(Pos2::new(x + st.char_w / 2.0, mid), 1.0, theme.gutter_text);
+                } else if ch == '\t' {
+                    let end = x + (next - v) as f32 * st.char_w - 2.0;
+                    let stroke = Stroke::new(1.0_f32, theme.gutter_text);
+                    tp.line_segment([Pos2::new(x + 2.0, mid), Pos2::new(end, mid)], stroke);
+                    tp.line_segment([Pos2::new(end - 3.0, mid - 3.0), Pos2::new(end, mid)], stroke);
+                    tp.line_segment([Pos2::new(end - 3.0, mid + 3.0), Pos2::new(end, mid)], stroke);
+                }
+                v = next;
+            }
+        }
         if job.text.is_empty() {
             continue;
         }
         let galley = ui.ctx().fonts(|f| f.layout_job(job));
         let x = lay.x_for_vis(doc, first_vis);
-        let y = lay.y_for(doc, l) + (st.line_h - row_h) / 2.0;
-        tp.galley(Pos2::new(x, y), galley, theme.foreground);
+        tp.galley(Pos2::new(x, y + (st.line_h - row_h) / 2.0), galley, theme.foreground);
     }
 
     // Code Diagnostics: a wavy-looking underline under each problem's line
     for issue in &doc.issues {
-        if issue.line < first || issue.line > last || issue.line >= doc.line_count() {
-            continue;
+        for seg in shown.iter().filter(|s| s.line == issue.line) {
+            let color = issue_color(issue.severity, theme);
+            let lead = doc.lines[issue.line].iter().take_while(|c| c.is_whitespace()).count().clamp(seg.start, seg.end);
+            let x0 = lay.x_in(doc, seg, lead);
+            let x1 = lay.x_in(doc, seg, seg.end).max(x0 + st.char_w);
+            let y = lay.y_for_row(doc, seg.row) + st.line_h - 1.5;
+            let mut x = x0;
+            let mut up = true;
+            while x < x1 {
+                let nx = (x + 3.0).min(x1);
+                let (ya, yb) = if up { (y, y - 2.0) } else { (y - 2.0, y) };
+                tp.line_segment([Pos2::new(x, ya), Pos2::new(nx, yb)], Stroke::new(1.0_f32, color));
+                x = nx;
+                up = !up;
+            }
         }
-        let color = issue_color(issue.severity, theme);
-        let lead = doc.lines[issue.line].iter().take_while(|c| c.is_whitespace()).count();
-        let x0 = lay.x_for(doc, Pos::new(issue.line, lead));
-        let x1 = lay.x_for(doc, Pos::new(issue.line, doc.line_len(issue.line))).max(x0 + st.char_w);
-        let y = lay.y_for(doc, issue.line) + st.line_h - 1.5;
-        let mut x = x0;
-        let mut up = true;
-        while x < x1 {
-            let nx = (x + 3.0).min(x1);
-            let (ya, yb) = if up { (y, y - 2.0) } else { (y - 2.0, y) };
-            tp.line_segment([Pos2::new(x, ya), Pos2::new(nx, yb)], Stroke::new(1.0_f32, color));
-            x = nx;
-            up = !up;
+    }
+
+    // a box after a folded line, standing for what's hidden
+    for seg in shown.iter().filter(|s| s.last) {
+        if let Some(end) = doc.folds.last_of(seg.line) {
+            let r = fold_box(doc, &lay, seg.line);
+            // red when a bracket with no partner is folded away inside
+            let stray = outline.unmatched.iter().any(|&(n, _)| n > seg.line && n <= end);
+            tp.rect_filled(r, 3.0, if stray { theme.error.gamma_multiply(0.25) } else { theme.line_highlight });
+            tp.rect_stroke(r, 3.0, Stroke::new(1.0_f32, if stray { theme.error } else { theme.gutter_text }), StrokeKind::Inside);
+            for k in -1..=1 {
+                tp.circle_filled(r.center() + Vec2::new(k as f32 * 4.0, 0.0), 1.3, theme.gutter_text_active);
+            }
+        }
+    }
+    // brackets with no partner
+    for &(l, c) in &outline.unmatched {
+        if l >= first && l <= last && !doc.folds.is_hidden(l) {
+            let min = lay.point(doc, Pos::new(l, c)) + Vec2::new(-0.5, 1.0);
+            let r = Rect::from_min_size(min, Vec2::new(st.char_w + 1.0, st.line_h - 2.0));
+            tp.rect_filled(r, 2.0, theme.error.gamma_multiply(0.25));
+            tp.rect_stroke(r, 2.0, Stroke::new(1.0_f32, theme.error), StrokeKind::Inside);
         }
     }
 
     // where the primary caret is on screen (for the completion list)
     let pc = doc.primary().caret;
-    st.caret_screen = (pc.line >= first && pc.line <= last).then(|| Pos2::new(lay.x_for(doc, pc), lay.y_for(doc, pc.line) + st.line_h));
+    let pc_row = doc.row_of(pc);
+    st.caret_screen = (pc_row >= first_row && pc_row <= last_row && !doc.folds.is_hidden(pc.line)).then(|| lay.point(doc, pc) + Vec2::new(0.0, st.line_h));
 
     // bracket pair: the one next to the caret (match_brackets), otherwise the one the
     // caret is inside (match_brackets_content)
     if let Some((a, b)) = highlight_brackets(doc, p.caret, settings) {
-        for q in [a, b] {
-            let x = lay.x_for(doc, q);
-            let top = lay.y_for(doc, q.line);
-            let r = Rect::from_min_size(Pos2::new(x - 0.5, top + 1.0), Vec2::new(st.char_w + 1.0, st.line_h - 2.0));
+        for q in [a, b].into_iter().filter(|q| !doc.folds.is_hidden(q.line)) {
+            let at = lay.point(doc, q);
+            let r = Rect::from_min_size(at + Vec2::new(-0.5, 1.0), Vec2::new(st.char_w + 1.0, st.line_h - 2.0));
             tp.rect_filled(r, 2.0, theme.bracket_fill);
-            tp.line_segment([Pos2::new(x, top + st.line_h - 2.0), Pos2::new(x + st.char_w, top + st.line_h - 2.0)], Stroke::new(2.0_f32, theme.bracket));
+            tp.line_segment([at + Vec2::new(0.0, st.line_h - 2.0), at + Vec2::new(st.char_w, st.line_h - 2.0)], Stroke::new(2.0_f32, theme.bracket));
         }
     }
 
@@ -398,15 +475,14 @@ pub fn show(
         let glyph_h = settings.font_px() * 0.75;
         let width = 1.0 + ew;
         for s in &doc.sels {
-            if s.caret.line < first || s.caret.line > last {
+            if s.caret.line < first || s.caret.line > last || doc.folds.is_hidden(s.caret.line) {
                 continue;
             }
-            let x = lay.x_for(doc, s.caret);
-            let line_top = lay.y_for(doc, s.caret.line);
-            let mid = line_top + st.line_h / 2.0;
-            let top = (mid - glyph_h / 2.0 - et).max(line_top);
-            let bottom = (mid + glyph_h / 2.0 + eb).min(line_top + st.line_h);
-            tp.rect_filled(Rect::from_min_max(Pos2::new(x, top), Pos2::new(x + width, bottom)), 0.0, theme.caret);
+            let at = lay.point(doc, s.caret);
+            let mid = at.y + st.line_h / 2.0;
+            let top = (mid - glyph_h / 2.0 - et).max(at.y);
+            let bottom = (mid + glyph_h / 2.0 + eb).min(at.y + st.line_h);
+            tp.rect_filled(Rect::from_min_max(Pos2::new(at.x, top), Pos2::new(at.x + width, bottom)), 0.0, theme.caret);
         }
     }
     if focused {
@@ -420,8 +496,34 @@ pub fn show(
     let gutter = Rect::from_min_size(rect.min, Vec2::new(gutter_w, rect.height()));
     painter.rect_filled(gutter, 0.0, theme.background);
     let small = FontId::monospace(settings.font_px() * 0.92);
-    for l in first..=last {
-        let y = lay.y_for(doc, l);
+    for seg in &shown {
+        let l = seg.line;
+        let y = lay.y_for_row(doc, seg.row);
+        // added lines in green, edited ones in the accent colour, a red tick where lines were removed
+        for h in &changes {
+            let x = rect.left() + gutter_w - 6.0;
+            if h.len > 0 && (h.start..h.start + h.len).contains(&l) {
+                let color = if h.old_len == 0 { Color32::from_rgb(0x4c, 0xb0, 0x6a) } else { theme.accent };
+                painter.rect_filled(Rect::from_min_size(Pos2::new(x, y), Vec2::new(3.0, st.line_h)), 0.0, color);
+            } else if h.len == 0 && h.start.min(doc.line_count() - 1) == l && seg.start == 0 {
+                painter.rect_filled(Rect::from_min_size(Pos2::new(x - 2.0, y), Vec2::new(7.0, 2.0)), 0.0, theme.error);
+            }
+        }
+        // the rest only on the first row of a wrapped line
+        if seg.start != 0 {
+            continue;
+        }
+        // the fold arrow: right when closed, down when open
+        let closed = doc.folds.is_header(l);
+        if closed || outline.region_at_header(l).is_some() {
+            let c = Pos2::new(rect.left() + gutter_w - FOLD_ARROW_X, y + st.line_h / 2.0);
+            let (points, color) = if closed {
+                (vec![c + Vec2::new(-2.0, -4.0), c + Vec2::new(3.0, 0.0), c + Vec2::new(-2.0, 4.0)], theme.accent)
+            } else {
+                (vec![c + Vec2::new(-4.0, -2.0), c + Vec2::new(4.0, -2.0), c + Vec2::new(0.0, 3.0)], theme.gutter_text)
+            };
+            painter.add(egui::Shape::convex_polygon(points, color, Stroke::NONE));
+        }
         if doc.bookmarks.contains(&l) {
             painter.circle_filled(Pos2::new(rect.left() + 9.0, y + st.line_h / 2.0), 3.5, theme.accent);
         }
@@ -429,19 +531,9 @@ pub fn show(
         if let Some(sev) = doc.issues.iter().filter(|i| i.line == l).map(|i| i.severity).min_by_key(|s| *s as u8) {
             painter.circle_filled(Pos2::new(rect.left() + 19.0, y + st.line_h / 2.0), 3.5, issue_color(sev, theme));
         }
-        // added lines in green, edited ones in the accent colour, a red tick where lines were removed
-        for h in &changes {
-            let x = rect.left() + gutter_w - 6.0;
-            if h.len > 0 && (h.start..h.start + h.len).contains(&l) {
-                let color = if h.old_len == 0 { Color32::from_rgb(0x4c, 0xb0, 0x6a) } else { theme.accent };
-                painter.rect_filled(Rect::from_min_size(Pos2::new(x, y), Vec2::new(3.0, st.line_h)), 0.0, color);
-            } else if h.len == 0 && h.start.min(doc.line_count() - 1) == l {
-                painter.rect_filled(Rect::from_min_size(Pos2::new(x - 2.0, y), Vec2::new(7.0, 2.0)), 0.0, theme.error);
-            }
-        }
         if settings.show_line_numbers {
             let color = if settings.highlight_line_number && caret_lines.contains(&l) { theme.gutter_text_active } else { theme.gutter_text };
-            painter.text(Pos2::new(rect.left() + gutter_w - 12.0, y + st.line_h / 2.0), Align2::RIGHT_CENTER, (l + 1).to_string(), small.clone(), color);
+            painter.text(Pos2::new(rect.left() + gutter_w - 24.0, y + st.line_h / 2.0), Align2::RIGHT_CENTER, (l + 1).to_string(), small.clone(), color);
         }
     }
 
@@ -462,9 +554,11 @@ pub fn issue_color(s: crate::diagnostics::Severity, theme: &Theme) -> Color32 {
 }
 
 /// One laid-out line, coloured per character, with tabs expanded to spaces.
-fn line_job(doc: &Document, line: &[char], colors: &[Color32], first_vis: usize, span: usize, font: &FontId, theme: &Theme) -> LayoutJob {
+#[allow(clippy::too_many_arguments)]
+fn line_job(doc: &Document, line: &[char], colors: &[Color32], base: usize, first_vis: usize, span: usize, font: &FontId, theme: &Theme) -> LayoutJob {
     let mut job = LayoutJob::default();
-    let mut vis = 0usize;
+    // tab stops count from the start of the line, not of the row
+    let mut vis = base;
     let mut run = String::new();
     let mut run_color = theme.foreground;
     let end_vis = first_vis + span;
@@ -501,7 +595,7 @@ fn line_job(doc: &Document, line: &[char], colors: &[Color32], first_vis: usize,
 }
 
 fn minimap_scroll(doc: &Document, st: &EditorState, settings: &Settings, h: f32) -> f32 {
-    let total = doc.line_count() as f32 * MINIMAP_LINE_H;
+    let total = doc.rows() as f32 * MINIMAP_LINE_H;
     if total <= h {
         return 0.0;
     }
@@ -516,14 +610,18 @@ fn draw_minimap(painter: &egui::Painter, doc: &mut Document, st: &mut EditorStat
     p.rect_filled(r, 0.0, theme.background);
     let ms = minimap_scroll(doc, st, settings, r.height());
     let first = (ms / MINIMAP_LINE_H) as usize;
-    let last = (first + (r.height() / MINIMAP_LINE_H) as usize + 1).min(doc.line_count().saturating_sub(1));
-    for l in first..=last {
-        let line = doc.lines[l].clone();
+    let last = (first + (r.height() / MINIMAP_LINE_H) as usize + 1).min(doc.rows().saturating_sub(1));
+    for row in first..=last {
+        let seg = doc.segment(row);
+        let l = seg.line;
+        let full = doc.lines[l].clone();
+        let line = &full[seg.start..seg.end];
         if line.is_empty() {
             continue;
         }
-        let colors = doc.line_colors(l, theme);
-        let y = r.top() + l as f32 * MINIMAP_LINE_H - ms;
+        let all = doc.line_colors(l, theme);
+        let colors = all.get(seg.start..).unwrap_or(&[]);
+        let y = r.top() + row as f32 * MINIMAP_LINE_H - ms;
         let mut i = 0;
         let mut vis = 0usize;
         while i < line.len() {
@@ -556,7 +654,7 @@ fn draw_minimap(painter: &egui::Painter, doc: &mut Document, st: &mut EditorStat
 
 fn scroll_thumb(doc: &Document, st: &EditorState, settings: &Settings, h: f32) -> (f32, f32) {
     let visible = h / st.line_h;
-    let content = (doc.line_count() as f32 + visible) * st.line_h;
+    let content = (doc.rows() as f32 + visible) * st.line_h;
     let th = (h * h / content.max(h)).max(24.0);
     let max = max_scroll_y(doc, st, settings);
     let y = if max <= 0.0 { 0.0 } else { doc.scroll_y / max * (h - th) };
@@ -571,9 +669,9 @@ fn draw_scrollbar(painter: &egui::Painter, doc: &Document, st: &EditorState, lay
     }
     let (y, h) = scroll_thumb(doc, st, settings, r.height());
     painter.rect_filled(Rect::from_min_size(Pos2::new(r.left() + 2.0, r.top() + y), Vec2::new(SCROLLBAR_W - 4.0, h)), 3.0, theme.gutter_text.gamma_multiply(0.5));
-    let total = doc.line_count().max(1) as f32;
+    let total = doc.rows().max(1) as f32;
     for s in &doc.sels {
-        let my = r.top() + s.caret.line as f32 / total * r.height();
+        let my = r.top() + doc.row_of(s.caret) as f32 / total * r.height();
         painter.rect_filled(Rect::from_min_size(Pos2::new(r.left(), my), Vec2::new(SCROLLBAR_W, 2.0)), 0.0, theme.accent);
     }
 }
@@ -643,6 +741,15 @@ pub fn matching_bracket(doc: &Document, caret: Pos) -> Option<(Pos, Pos)> {
 
 // ======================================================================== mouse
 
+/// Distance of the fold arrow's centre from the gutter's right edge.
+const FOLD_ARROW_X: f32 = 15.0;
+
+/// Where the "…" box of a folded line sits.
+fn fold_box(doc: &Document, lay: &Layout, line: usize) -> Rect {
+    let at = lay.point(doc, Pos::new(line, doc.line_len(line))) + Vec2::new(lay.char_w, 2.0);
+    Rect::from_min_size(at, Vec2::new(20.0, lay.line_h - 4.0))
+}
+
 fn word_sel(doc: &Document, p: Pos) -> Sel {
     let (a, b) = doc.word_at(p.line, p.col);
     Sel::new(Pos::new(p.line, a), Pos::new(p.line, b))
@@ -692,7 +799,14 @@ fn handle_mouse(ui: &egui::Ui, resp: &egui::Response, doc: &mut Document, st: &m
             st.last_click_pos = pt;
             let pos = lay.pos_at(doc, pt);
             let in_gutter = pt.x < lay.rect.left() + lay.gutter_w;
-            if mods.alt {
+            // the fold arrow, or the box standing for folded lines
+            let on_arrow = (pt.x - (lay.rect.left() + lay.gutter_w - FOLD_ARROW_X)).abs() <= 7.0;
+            let on_box = doc.folds.is_header(pos.line) && fold_box(doc, lay, pos.line).contains(pt);
+            let below = pt.y - lay.rect.top() + doc.scroll_y >= doc.rows() as f32 * lay.line_h;
+            if !below && (on_box || (on_arrow && (doc.folds.is_header(pos.line) || doc.outline().region_at_header(pos.line).is_some()))) {
+                doc.toggle_fold(pos.line);
+                st.click_count = 0;
+            } else if mods.alt {
                 st.box_anchor = Some((pos, lay.vis_at(doc, pt)));
                 doc.set_sels(vec![Sel::at(pos)]);
             } else {
@@ -916,18 +1030,19 @@ fn move_by(doc: &mut Document, f: impl Fn(&Document, Pos) -> Pos, extend: bool, 
 /// `to_limit` false (the original's default `move_to_limit_on_up_down`) keeps the caret
 /// where it is when Up/Down would leave the first/last line.
 fn move_vertical(doc: &mut Document, lines: isize, extend: bool, to_limit: bool) -> KeyResult {
+    doc.refresh_rows();
     let sels = doc
         .sels
         .iter()
         .map(|s| {
-            let want = s.want_col.unwrap_or_else(|| doc.visual_col(s.caret.line, s.caret.col));
-            let line = s.caret.line as isize + lines;
-            let c = if line < 0 {
+            let want = s.want_col.unwrap_or_else(|| doc.row_col(s.caret));
+            let row = doc.row_of(s.caret) as isize + lines;
+            let c = if row < 0 {
                 if to_limit { Pos::default() } else { s.caret }
-            } else if line as usize >= doc.line_count() {
+            } else if row as usize >= doc.rows() {
                 if to_limit { doc.doc_end() } else { s.caret }
             } else {
-                Pos::new(line as usize, doc.col_from_visual(line as usize, want))
+                doc.pos_on_row(row as usize, want)
             };
             let mut ns = if extend { Sel::new(s.anchor, c) } else { Sel::at(c) };
             ns.want_col = Some(want);
@@ -1525,5 +1640,26 @@ mod tests {
         assert_eq!(d.sel_text(&d.primary()), "[c]");
         select_inside_brackets(&mut d);
         assert_eq!(d.sel_text(&d.primary()), "b[c]d");
+    }
+}
+#[cfg(test)]
+mod fold_tests {
+    use super::*;
+
+    #[test]
+    fn cursor_steps_over_a_fold_and_editing_inside_opens_it() {
+        let mut d = Document::from_text("x =\n{\n    a,\n    b\n};\nend", "Plain Text");
+        d.set_sels(vec![Sel::at(Pos::new(2, 4))]);
+        assert!(d.fold_here());
+        assert_eq!(d.primary().caret, Pos::new(1, 1));
+        assert!(d.folds.is_hidden(3) && !d.folds.is_hidden(4));
+        move_vertical(&mut d, 1, false, false);
+        assert_eq!(d.primary().caret.line, 4);
+        d.sync_folds();
+        assert!(d.folds.is_header(1));
+        // a search or jump landing inside opens the block
+        d.set_sels(vec![Sel::at(Pos::new(3, 0))]);
+        d.sync_folds();
+        assert!(d.folds.is_empty());
     }
 }

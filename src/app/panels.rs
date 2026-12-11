@@ -8,7 +8,7 @@ use eframe::egui::{self, Align2, Color32, FontId, Id, Key, RichText, Sense, Vec2
 use super::commands::shortcut_label;
 use super::*;
 
-impl QuillApp {
+impl LinewrightApp {
     pub(crate) fn draw_panels(&mut self, ctx: &egui::Context) {
         let t = self.theme.clone();
         if !self.distraction_free {
@@ -54,8 +54,7 @@ impl QuillApp {
                 let (_, cmd) = editor::show(&mut child, &mut self.tabs[self.active], &mut self.editor, &self.settings, &t, &find_q, self.editor_id);
                 menu_cmd = cmd;
             } else {
-                let (_, cmd) = editor::show(ui, &mut self.tabs[self.active], &mut self.editor, &self.settings, &t, &find_q, self.editor_id);
-                menu_cmd = cmd;
+                menu_cmd = self.editor_panes(ui, &t, &find_q);
             }
         });
         if let Some(c) = menu_cmd {
@@ -98,6 +97,8 @@ impl QuillApp {
                 item(ui, "Save As…", "save_as");
                 item(ui, "Save All", "save_all");
                 item(ui, "Revert to Saved", "revert");
+                item(ui, "Compare with Saved", "compare_saved");
+                item(ui, "Compare with File…", "compare_file");
                 ui.separator();
                 item(ui, "Close Tab", "close_tab");
                 item(ui, "Close All Tabs", "close_all");
@@ -135,6 +136,7 @@ impl QuillApp {
                     item(ui, "Trim Trailing Whitespace", "trim_trailing");
                 });
                 item(ui, "Toggle Comment", "toggle_comment");
+                item(ui, "Format JSON or XML", "format_document");
             });
             ui.menu_button("Selection", |ui| {
                 item(ui, "Select All", "select_all");
@@ -163,6 +165,14 @@ impl QuillApp {
                 item(ui, "Toggle Line Numbers", "toggle_line_numbers");
                 item(ui, "Toggle Indent Guides", "toggle_indent_guides");
                 item(ui, "Toggle Ruler", "toggle_ruler");
+                item(ui, "Word Wrap", "toggle_word_wrap");
+                item(ui, "Split Editor", "toggle_split");
+                item(ui, "Show Spaces and Tabs", "toggle_white_space");
+                ui.separator();
+                item(ui, "Fold", "fold");
+                item(ui, "Unfold", "unfold");
+                item(ui, "Fold All", "fold_all");
+                item(ui, "Unfold All", "unfold_all");
                 item(ui, "Toggle Output Panel", "toggle_output");
                 ui.separator();
                 item(ui, "Switch Light / Dark Theme", "toggle_theme");
@@ -202,6 +212,7 @@ impl QuillApp {
                 item(ui, "Previous Change", "prev_change");
                 item(ui, "Go to Line…", "goto_line");
                 item(ui, "Jump to Matching Bracket", "jump_bracket");
+                item(ui, "Next Unmatched Bracket", "next_unmatched");
                 ui.separator();
                 item(ui, "Next Tab", "next_tab");
                 item(ui, "Previous Tab", "prev_tab");
@@ -256,7 +267,7 @@ impl QuillApp {
             });
             ui.menu_button("Help", |ui| {
                 item(ui, "Welcome & Shortcuts", "show_welcome");
-                item(ui, "About Quillforge", "about");
+                item(ui, "About Linewright", "about");
             });
         });
         if let Some(c) = cmd {
@@ -448,7 +459,7 @@ impl QuillApp {
         let indent = if d.use_spaces { format!("Spaces: {}", d.tab_size) } else { format!("Tab Size: {}", d.tab_size) };
         let lang = d.syntax.clone();
         let crlf = d.crlf;
-        let enc = if d.bom { "UTF-8 with BOM" } else { "UTF-8" };
+        let encoding = d.encoding;
         let running = self.output.running.lock().map(|r| *r).unwrap_or(false);
         // a Code Diagnostics problem on the caret's line
         let issue = d.issues.iter().find(|i| i.line == p.caret.line).map(|i| (format!("{} (col {}): {}", i.code, i.col + 1, i.message), crate::editor::issue_color(i.severity, &t)));
@@ -482,9 +493,10 @@ impl QuillApp {
                         self.pending.push(if crlf { "line_endings_lf".into() } else { "line_endings_crlf".into() });
                     }
                 }
-                if self.settings.show_encoding {
+                // always shown when it isn't plain UTF-8
+                if self.settings.show_encoding || encoding != crate::encoding::Encoding::Utf8 {
                     ui.add_space(14.0);
-                    ui.label(small(enc, t.status_text));
+                    ui.label(small(encoding.label(), t.status_text));
                 }
             });
         });

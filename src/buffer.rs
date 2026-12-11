@@ -90,10 +90,16 @@ pub struct Document {
     pub tab_size: usize,
     pub use_spaces: bool,
     pub crlf: bool,
-    pub bom: bool,
+    pub encoding: crate::encoding::Encoding,
     pub version: u64,
     pub saved_version: u64,
     pub bookmarks: BTreeSet<usize>,
+    pub folds: crate::fold::Folds,
+    pub wrap: crate::wrap::Wrap,
+    /// Stays the same for as long as the tab is open.
+    pub id: u64,
+    /// Blocks and stray brackets, scanned for the (version, language) beside it.
+    outline: Option<((u64, usize), Rc<crate::fold::Outline>)>,
     pub disk_mtime: Option<SystemTime>,
     /// The file as last saved or loaded, and the differences worked out from it.
     saved_lines: Vec<Line>,
@@ -137,10 +143,14 @@ impl Document {
             tab_size: 4,
             use_spaces: true,
             crlf: cfg!(windows),
-            bom: false,
+            encoding: Default::default(),
             version: v,
             saved_version: v,
             bookmarks: BTreeSet::new(),
+            folds: Default::default(),
+            wrap: Default::default(),
+            id: next_version(),
+            outline: None,
             disk_mtime: None,
             scroll_y: 0.0,
             scroll_x: 0.0,
@@ -169,7 +179,8 @@ impl Document {
     /// Uses a syntax for colouring, and the matching language facts (comments, symbols, run).
     pub fn set_syntax(&mut self, name: &str) {
         let reg = crate::highlight::registry();
-        let s = reg.by_name(name);
+        // sessions saved before the SQF package was rewritten
+        let s = reg.by_name(if name == "SQF" { "SQF Enhanced" } else { name });
         self.syntax = s.name.clone();
         self.lang = crate::syntax::language_for_syntax(&s.name, &s.file_extensions);
         self.hl.reset();
@@ -211,13 +222,14 @@ impl Document {
     pub fn load(path: &Path) -> std::io::Result<Document> {
         let bytes = std::fs::read(path)?;
         let mut d = Document::new();
-        let (text, bom) = decode(&bytes);
-        d.bom = bom;
+        let (text, encoding) = crate::encoding::decode(&bytes);
+        d.encoding = encoding;
         d.set_text_internal(&text);
         d.path = Some(std::fs::canonicalize(path).map(strip_unc).unwrap_or_else(|_| path.to_path_buf()));
         d.detect_syntax();
         d.disk_mtime = std::fs::metadata(path).and_then(|m| m.modified()).ok();
         d.detect_indentation();
+        d.apply_editorconfig(path);
         d.saved_lines = d.lines.clone();
         d.saved_version = d.version;
         Ok(d)
@@ -253,6 +265,12 @@ impl Document {
             Some(p) => p.to_path_buf(),
             None => self.path.clone().ok_or_else(|| std::io::Error::other("no file name"))?,
         };
+        let rules = crate::editorconfig::for_path(&path);
+        let (trim, final_newline) = (rules.trim.unwrap_or(trim), rules.final_newline.unwrap_or(final_newline));
+        // line endings are only chosen for a new file; an existing one keeps its own
+        if self.path.is_none() {
+            self.crlf = rules.crlf.unwrap_or(self.crlf);
+        }
         if trim || final_newline {
             let mut changed = false;
             let mut lines = self.lines.clone();
@@ -277,13 +295,9 @@ impl Document {
                 self.version = next_version();
             }
         }
-        let mut bytes = Vec::new();
-        if self.bom {
-            bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
-        }
-        bytes.extend_from_slice(self.text().as_bytes());
+        let bytes = crate::encoding::encode(&self.text(), self.encoding)?;
         let tmp = path.with_extension(format!(
-            "{}quillforge-tmp",
+            "{}linewright-tmp",
             path.extension().map(|e| format!("{}.", e.to_string_lossy())).unwrap_or_default()
         ));
         std::fs::write(&tmp, &bytes)?;
@@ -307,6 +321,9 @@ impl Document {
         let fresh = Document::load(&path)?;
         self.push_undo("reload", true);
         self.lines = fresh.lines;
+        self.encoding = fresh.encoding;
+        self.crlf = fresh.crlf;
+        self.folds.clear();
         self.clamp_sels();
         self.hl.reset();
         self.version = next_version();
@@ -323,6 +340,8 @@ impl Document {
         d.disk_mtime = path.as_ref().and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
         if let Some(saved) = path.as_ref().and_then(|p| Document::load(p).ok()) {
             d.saved_lines = saved.lines;
+            d.encoding = saved.encoding;
+            d.crlf = saved.crlf;
         }
         d.path = path;
         match syntax {
@@ -331,6 +350,12 @@ impl Document {
         }
         d.saved_version = 0;
         d
+    }
+
+    fn apply_editorconfig(&mut self, path: &Path) {
+        let rules = crate::editorconfig::for_path(path);
+        self.use_spaces = rules.use_spaces.unwrap_or(self.use_spaces);
+        self.tab_size = rules.tab_size.unwrap_or(self.tab_size);
     }
 
     fn detect_indentation(&mut self) {
@@ -360,6 +385,98 @@ impl Document {
         }
     }
 
+    // ------------------------------------------------------------ folding
+
+    pub fn outline(&mut self) -> Rc<crate::fold::Outline> {
+        let key = (self.version, self.lang);
+        match &self.outline {
+            Some((k, o)) if *k == key => o.clone(),
+            _ => {
+                let o = Rc::new(crate::fold::scan(&self.lines, self.language()));
+                self.outline = Some((key, o.clone()));
+                o
+            }
+        }
+    }
+
+    /// Opens any fold that a cursor or selection end has moved into.
+    pub fn sync_folds(&mut self) {
+        if self.folds.is_empty() {
+            return;
+        }
+        for i in 0..self.sels.len() {
+            for line in [self.sels[i].anchor.line, self.sels[i].caret.line] {
+                if self.folds.is_hidden(line) {
+                    self.folds.reveal(line);
+                }
+            }
+        }
+    }
+
+    /// Hides the lines under `header`, bringing any cursor inside up to the header.
+    pub fn fold(&mut self, header: usize, last: usize) {
+        let last = last.min(self.line_count() - 1);
+        if last <= header {
+            return;
+        }
+        let end = Pos::new(header, self.line_len(header));
+        let inside = |p: Pos| p.line > header && p.line <= last;
+        for s in self.sels.iter_mut() {
+            if inside(s.anchor) || inside(s.caret) {
+                *s = Sel::at(end);
+            }
+        }
+        self.normalize();
+        self.folds.add(header, last);
+    }
+
+    /// Folds the selected lines, or the block around the cursor.
+    pub fn fold_here(&mut self) -> bool {
+        let s = self.primary();
+        let (a, z) = (s.start(), s.end());
+        let selected_last = if z.col == 0 { z.line.saturating_sub(1) } else { z.line };
+        let region = if selected_last > a.line {
+            Some((a.line, selected_last))
+        } else {
+            let o = self.outline();
+            o.region_around(s.caret.line).filter(|r| !self.folds.is_header(r.0))
+        };
+        let Some((header, last)) = region else { return false };
+        self.fold(header, last);
+        true
+    }
+
+    pub fn unfold_here(&mut self) {
+        let line = self.primary().caret.line;
+        self.folds.remove(line);
+    }
+
+    /// The gutter arrow: open or close the block that starts on this line.
+    pub fn toggle_fold(&mut self, line: usize) {
+        if self.folds.is_header(line) {
+            self.folds.remove(line);
+        } else if let Some((header, last)) = self.outline().region_at_header(line) {
+            self.fold(header, last);
+        }
+    }
+
+    pub fn fold_all(&mut self) {
+        let o = self.outline();
+        for &(header, last) in &o.regions {
+            self.fold(header, last);
+        }
+    }
+
+    /// Moves to the next bracket with no partner, wrapping at the end.
+    pub fn next_unmatched(&mut self) -> bool {
+        let o = self.outline();
+        let here = self.primary().caret;
+        let next = o.unmatched.iter().find(|&&(l, c)| Pos::new(l, c) > here).or(o.unmatched.first());
+        let Some(&(l, c)) = next else { return false };
+        self.set_sels(vec![Sel::at(Pos::new(l, c))]);
+        true
+    }
+
     // ------------------------------------------------------------ colouring
 
     /// Colours of one line (one per character) for a theme.
@@ -380,6 +497,10 @@ impl Document {
         self.changes.as_ref().map_or(&[], |c| &c.1)
     }
 
+    pub fn saved_lines(&self) -> &[Line] {
+        &self.saved_lines
+    }
+
     /// Put the saved text back for the change under the cursor.
     pub fn revert_change(&mut self) -> bool {
         let here = self.primary().caret.line;
@@ -390,6 +511,7 @@ impl Document {
         self.push_undo("revert", true);
         let old = self.saved_lines[h.old_start..h.old_start + h.old_len].to_vec();
         self.lines.splice(h.start..h.start + h.len, old);
+        self.folds.clear();
         let line = h.start.min(self.line_count() - 1);
         self.set_sels(vec![Sel::at(Pos::new(line, 0))]);
         self.hl.reset();
@@ -435,6 +557,10 @@ impl Document {
     }
 
     fn restore(&mut self, s: Snapshot) {
+        // folds stay put only while the line count does
+        if s.lines.len() != self.lines.len() {
+            self.folds.clear();
+        }
         self.lines = s.lines;
         self.sels = s.sels;
         self.version = s.version;
@@ -550,6 +676,7 @@ impl Document {
                 .collect();
             self.bookmarks = moved.into_iter().map(|l| l.min(self.lines.len() - 1)).collect();
         }
+        self.folds.edit(a.line, removed, added, b.col == 0);
         self.hl.edit(a.line, removed, added);
         // keep snippet fields and diagnostic markers on the same text
         for f in self.snippet_fields.iter_mut() {
@@ -1047,25 +1174,6 @@ impl Document {
         let len = self.lines[l1].len();
         let end = self.replace(Pos::new(l0, 0), Pos::new(l1, len), &out.join("\n"));
         self.set_sels(vec![Sel::new(Pos::new(l0, 0), end)]);
-    }
-}
-
-fn decode(bytes: &[u8]) -> (String, bool) {
-    if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        return (String::from_utf8_lossy(&bytes[3..]).into_owned(), true);
-    }
-    if bytes.starts_with(&[0xFF, 0xFE]) {
-        let u: Vec<u16> = bytes[2..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-        return (String::from_utf16_lossy(&u), false);
-    }
-    if bytes.starts_with(&[0xFE, 0xFF]) {
-        let u: Vec<u16> = bytes[2..].chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
-        return (String::from_utf16_lossy(&u), false);
-    }
-    match std::str::from_utf8(bytes) {
-        Ok(s) => (s.to_string(), false),
-        // not UTF-8: read it as Latin-1 so no byte is lost
-        Err(_) => (bytes.iter().map(|&b| b as char).collect(), false),
     }
 }
 

@@ -1,0 +1,41 @@
+{
+  "scope": "source.sqf.enhanced",
+  "completions": [
+    {
+      "trigger": "if\tSQF if/else",
+      "contents": "if (${1:condition}) then {\n\t${2}\n} else {\n\t${0}\n};"
+    },
+    {
+      "trigger": "foreach\tSQF forEach",
+      "contents": "{\n\t${0}\n} forEach ${1:_array};"
+    },
+    {
+      "trigger": "for\tSQF for loop",
+      "contents": "for \"_${1:i}\" from ${2:0} to ${3:10} do {\n\t${0}\n};"
+    },
+    {
+      "trigger": "while\tSQF while",
+      "contents": "while {${1:condition}} do {\n\t${0}\n};"
+    },
+    {
+      "trigger": "switch\tSQF switch",
+      "contents": "switch (${1:_value}) do {\n\tcase ${2:1}: {\n\t\t${0}\n\t};\n\tdefault {};\n};"
+    },
+    {
+      "trigger": "trycatch\tSQF try/catch",
+      "contents": "try {\n\t${1}\n} catch {\n\tdiag_log format [\"Error: %1\", _exception];\n};"
+    },
+    {
+      "trigger": "params\tSQF params",
+      "contents": "params [\n\t[\"_${1:name}\", ${2:objNull}, [${3:objNull}]]\n];"
+    },
+    {
+      "trigger": "waituntil\tSQF waitUntil",
+      "contents": "waitUntil {\n\tsleep ${1:0.1};\n\t${0:condition}\n};"
+    },
+    {
+      "trigger": "header\tSQF file header",
+      "contents": "/*\n * Description: ${1}\n * Arguments: ${2:none}\n * Returns: ${3:nothing}\n */\n${0}"
+    }
+  ]
+}

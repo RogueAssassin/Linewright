@@ -1,0 +1,32 @@
+%YAML 1.2
+---
+name: SCSS and LESS
+file_extensions: [scss, less]
+scope: source.scss.qf
+contexts:
+  main:
+    - match: '//.*$'
+      scope: comment.line
+    - match: '/\*'
+      push:
+        - meta_scope: comment.block
+        - match: '\*/'
+          pop: true
+    - match: '"[^"]*"|''[^'']*'''
+      scope: string.quoted
+    - match: '@[\w-]+'
+      scope: keyword.control
+    - match: '\$[\w-]+'
+      scope: variable.parameter
+    - match: '#[0-9A-Fa-f]{3,8}\b'
+      scope: constant.other.color
+    - match: '[\w-]+(?=\s*:[^{]*(;|$))'
+      scope: support.type.property-name
+    - match: '[.#&%]?[A-Za-z_][\w-]*(?=[^;:]*\{)|::?[\w-]+(?=[^;]*\{)'
+      scope: entity.name.tag
+    - match: '-?\d+(\.\d+)?(px|em|rem|%|vh|vw|s|ms|deg|fr|pt)?'
+      scope: constant.numeric
+    - match: '[\w-]+(?=\()'
+      scope: support.function
+    - match: '[{}();:,]'
+      scope: punctuation.section

@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="packaging/icons/icon-128.png" width="96" alt="Quillforge icon">
+<img src="packaging/icons/icon-128.png" width="96" alt="Linewright icon">
 
-# Quillforge Code Editor
+# Linewright Code Editor
 
 A fast, free, open-source code editor with Sublime Text-compatible packages, written in Rust.
 
-[![release](https://img.shields.io/github/v/release/RogueAssassin/Quillforge?label=release&color=2ea8e6)](https://github.com/RogueAssassin/Quillforge/releases/latest)
+[![release](https://img.shields.io/github/v/release/RogueAssassin/Linewright?label=release&color=2ea8e6)](https://github.com/RogueAssassin/Linewright/releases/latest)
 [![rust](https://img.shields.io/badge/rust-1.89%2B-512bd4?logo=rust&logoColor=white)](BUILDING.md)
 [![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d4)](#download)
 [![license](https://img.shields.io/badge/license-MIT-2eb872)](LICENSE)
@@ -15,7 +15,7 @@ A fast, free, open-source code editor with Sublime Text-compatible packages, wri
 
 </div>
 
-![Quillforge editing a Python file](docs/screenshots/editor.png)
+![Linewright editing a Python file](docs/screenshots/editor.png)
 
 ## Features
 
@@ -27,6 +27,14 @@ A fast, free, open-source code editor with Sublime Text-compatible packages, wri
 * Comment toggling, indent detection, tabs or spaces, LF or CRLF line endings
 * Bookmarks, minimap, indent guides and an optional ruler at column 80
 * Gutter markers for unsaved changes, with jump and revert
+* Word wrap, split view, and show spaces and tabs
+* Compare a file with its saved copy or with another file
+* Format JSON and XML without reordering anything
+* HTML abbreviations: type `ul>li*3` and press `Tab`
+* Keeps each file's encoding (UTF-8, UTF-16, Western) and follows `.editorconfig`
+* Drop files or folders onto the window to open them
+* Fold `{ }` blocks or any selected lines, from the gutter arrows or the keyboard
+* Brackets with no partner are marked in red
 * Record a macro and play it back
 
 **Finding your way**
@@ -38,7 +46,7 @@ A fast, free, open-source code editor with Sublime Text-compatible packages, wri
 
 **Languages and tools**
 
-* 68 built-in languages
+* 68 built-in languages, plus TypeScript, TSX/JSX, TOML/INI, Kotlin, Swift, Dart, Dockerfile, SCSS/LESS and XML project files
 * Run or build the current file, with clickable errors in the output panel
 * PowerShell and C# diagnostics
 
@@ -61,14 +69,15 @@ A fast, free, open-source code editor with Sublime Text-compatible packages, wri
 
 ## Download
 
-Get the installers from the [latest release](https://github.com/RogueAssassin/Quillforge/releases/latest).
+Get the installers from the [latest release](https://github.com/RogueAssassin/Linewright/releases/latest).
+Releases up to 1.2.3 were published under the earlier name, Quillforge, and their files say so.
 
 | System | File | Install |
 |---|---|---|
-| Windows 10/11, x64 | `quillforge_<version>_x64-setup.exe` | Run it. Installs to Program Files (needs administrator rights); `/S` for silent |
-| macOS 11+, Apple Silicon | `Quillforge_<version>_aarch64.dmg` | Open it and drag Quillforge to Applications |
-| Debian / Ubuntu, x86_64 | `quillforge_<version>_amd64.deb` | `sudo apt install ./quillforge_<version>_amd64.deb` |
-| Other Linux, x86_64 | `quillforge_<version>_x86_64.AppImage` | `chmod +x` the file, then run it |
+| Windows 10/11, x64 | `linewright_<version>_x64-setup.exe` | Run it. Installs to Program Files (needs administrator rights); `/S` for silent |
+| macOS 11+, Apple Silicon | `Linewright_<version>_aarch64.dmg` | Open it and drag Linewright to Applications |
+| Debian / Ubuntu, x86_64 | `linewright_<version>_amd64.deb` | `sudo apt install ./linewright_<version>_amd64.deb` |
+| Other Linux, x86_64 | `linewright_<version>_x86_64.AppImage` | `chmod +x` the file, then run it |
 
 Intel Macs and other processors can [build from source](BUILDING.md).
 
@@ -77,7 +86,7 @@ them. Compare a download's SHA-256 with the one in its release notes.
 
 ## Packages
 
-Quillforge reads Sublime Text package formats: syntaxes, snippets, completions, build systems,
+Linewright reads Sublime Text package formats: syntaxes, snippets, completions, build systems,
 settings and menu commands. Python plugins are listed but not run. Add your own from
 **Package Manager**, as a folder or a `.sublime-package` file.
 
@@ -85,7 +94,7 @@ settings and menu commands. Python plugins are listed but not run. Add your own 
 |---|---|
 | CSharp Language | C# syntax, snippets and build commands |
 | PowerShell Language | PowerShell syntax, snippets and analysis |
-| SQF Language | SQF (Bohemia's scripting language) syntax and a snippet |
+| SQF Language | SQF (Bohemia's scripting language) syntax and snippets |
 | Code Diagnostics | Error and warning markers for PowerShell and C# |
 
 Code Diagnostics checks PowerShell files when you save. C# checks run `dotnet build`, which can run
@@ -106,6 +115,10 @@ PowerShell, and report more when PSScriptAnalyzer is installed. C# checks need t
 | Go to definition / jump back | `F12` / `Alt+-` |
 | Next / previous unsaved change | `Alt+.` / `Alt+,` |
 | Record or stop macro / play macro | `Ctrl+Q` / `Ctrl+Shift+Q` |
+| Fold / unfold | `Ctrl+Shift+[` / `Ctrl+Shift+]` |
+| Fold all / unfold all | `Ctrl+K, Ctrl+1` / `Ctrl+K, Ctrl+J` |
+| Word wrap / split editor | `Alt+Z` / `Ctrl+\\` |
+| Format JSON or XML | `Ctrl+Shift+I` |
 | Toggle comment | `Ctrl+/` |
 | Toggle bookmark / next bookmark | `Ctrl+F2` / `F2` |
 | Run or build | `Ctrl+B` |
@@ -117,16 +130,16 @@ Every command is also listed in the command palette.
 ## Open from the command line
 
 ```sh
-quillforge path/to/file-or-folder
+linewright path/to/file-or-folder
 ```
 
 ## Where settings are kept
 
 | System | Folder |
 |---|---|
-| Windows | `%APPDATA%\Quillforge` |
-| macOS | `~/Library/Application Support/Quillforge` |
-| Linux | `~/.config/quillforge` |
+| Windows | `%APPDATA%\Linewright` |
+| macOS | `~/Library/Application Support/Linewright` |
+| Linux | `~/.config/linewright` |
 
 ## Code signing policy
 

@@ -26,6 +26,8 @@ pub struct Settings {
     pub show_sidebar: bool,
     pub show_line_numbers: bool,
     pub draw_indent_guides: bool,
+    pub word_wrap: bool,
+    pub draw_white_space: bool,
     pub highlight_line: bool,
     pub highlight_line_number: bool,
     /// Highlight the bracket next to the caret and its partner.
@@ -84,6 +86,8 @@ impl Default for Settings {
             show_sidebar: true,
             show_line_numbers: true,
             draw_indent_guides: true,
+            word_wrap: false,
+            draw_white_space: false,
             highlight_line: false,
             highlight_line_number: true,
             match_brackets: true,
@@ -171,34 +175,52 @@ impl Settings {
 }
 
 /// Where settings, sessions and packages live:
-/// Windows %APPDATA%\Quillforge, macOS ~/Library/Application Support/Quillforge,
-/// Linux $XDG_CONFIG_HOME/quillforge (or ~/.config/quillforge).
+/// Windows %APPDATA%\Linewright, macOS ~/Library/Application Support/Linewright,
+/// Linux $XDG_CONFIG_HOME/linewright (or ~/.config/linewright).
 pub fn config_dir() -> PathBuf {
     static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     DIR.get_or_init(|| {
         let home = || std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
         let dir = if cfg!(windows) {
-            std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("Quillforge")
+            std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("Linewright")
         } else if cfg!(target_os = "macos") {
-            home().join("Library").join("Application Support").join("Quillforge")
+            home().join("Library").join("Application Support").join("Linewright")
         } else {
-            std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("quillforge")
+            std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("linewright")
         };
         let fresh = !dir.exists();
         let _ = std::fs::create_dir_all(&dir);
-        // carry settings and the session over from the editor's earlier name
-        if fresh && cfg!(windows) {
-            if let Some(old) = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("Glyphsmith")) {
-                for f in ["settings.json", "session.json"] {
-                    if old.join(f).is_file() {
-                        let _ = std::fs::copy(old.join(f), dir.join(f));
-                    }
+        // carry everything over from the editor's earlier names, newest first
+        if fresh {
+            for earlier in ["Quillforge", "Glyphsmith"] {
+                let name = if cfg!(any(windows, target_os = "macos")) { earlier.to_string() } else { earlier.to_lowercase() };
+                let old = dir.with_file_name(name);
+                if old.is_dir() {
+                    copy_folder(&old, &dir);
+                    break;
                 }
             }
         }
         dir
     })
     .clone()
+}
+
+/// Copies what's in one folder into another. The original is left as it was.
+fn copy_folder(from: &std::path::Path, to: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(from) else { return };
+    let _ = std::fs::create_dir_all(to);
+    for entry in entries.flatten() {
+        let (path, dest) = (entry.path(), to.join(entry.file_name()));
+        // links are not followed
+        match entry.file_type() {
+            Ok(t) if t.is_dir() => copy_folder(&path, &dest),
+            Ok(t) if t.is_file() => {
+                let _ = std::fs::copy(&path, &dest);
+            }
+            _ => {}
+        }
+    }
 }
 
 pub fn settings_path() -> PathBuf {

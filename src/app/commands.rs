@@ -8,6 +8,7 @@ use eframe::egui::{self, Key, Modifiers};
 use super::*;
 use crate::buffer::Edit;
 use crate::editor::KeyResult;
+use crate::encoding::Encoding;
 use crate::fuzzy;
 use super::extras;
 
@@ -20,6 +21,8 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("save_as", "File: Save As…", "Ctrl+Shift+S"),
     ("save_all", "File: Save All", ""),
     ("revert", "File: Revert to Saved", ""),
+    ("compare_saved", "File: Compare with Saved", ""),
+    ("compare_file", "File: Compare with File…", ""),
     ("close_tab", "File: Close Tab", "Ctrl+W"),
     ("close_all", "File: Close All Tabs", "Ctrl+Shift+W"),
     ("reopen_closed", "File: Reopen Closed Tab", "Ctrl+Shift+T"),
@@ -42,6 +45,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("outdent", "Edit: Unindent", "Ctrl+["),
     ("insert_line_after", "Edit: Insert Line After", "Ctrl+Enter"),
     ("insert_line_before", "Edit: Insert Line Before", "Ctrl+Shift+Enter"),
+    ("format_document", "Edit: Format JSON or XML", "Ctrl+Shift+I"),
     ("sort_lines", "Edit: Sort Lines", "F9"),
     ("sort_lines_case", "Edit: Sort Lines (Case Sensitive)", "Ctrl+F9"),
     ("reverse_lines", "Edit: Reverse Lines", ""),
@@ -63,6 +67,11 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("single_caret", "Selection: Single Cursor", "Esc"),
     ("select_brackets", "Selection: Expand to Brackets", "Ctrl+Shift+M"),
     ("jump_bracket", "Goto: Jump to Matching Bracket", "Ctrl+M"),
+    ("fold", "Fold: Fold Block or Selection", "Ctrl+Shift+["),
+    ("unfold", "Fold: Unfold", "Ctrl+Shift+]"),
+    ("fold_all", "Fold: Fold All", "Ctrl+K, Ctrl+1"),
+    ("unfold_all", "Fold: Unfold All", "Ctrl+K, Ctrl+J"),
+    ("next_unmatched", "Goto: Next Unmatched Bracket", ""),
     ("goto_definition", "Goto: Go to Definition", "F12"),
     ("jump_back", "Goto: Jump Back", "Alt+-"),
     ("next_change", "Goto: Next Change", "Alt+."),
@@ -95,6 +104,9 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("toggle_indent_guides", "View: Toggle Indent Guides", ""),
     ("toggle_current_line", "View: Toggle Current Line Highlight", ""),
     ("toggle_ruler", "View: Toggle Ruler at Column 80", ""),
+    ("toggle_split", "View: Split Editor", "Ctrl+\\"),
+    ("toggle_word_wrap", "View: Toggle Word Wrap", "Alt+Z"),
+    ("toggle_white_space", "View: Toggle Show Spaces and Tabs", ""),
     ("toggle_theme", "View: Switch Light / Dark Theme", ""),
     ("zoom_in", "View: Larger Text", "Ctrl+="),
     ("zoom_out", "View: Smaller Text", "Ctrl+-"),
@@ -120,20 +132,25 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("toggle_spaces", "Indentation: Toggle Indent Using Spaces", ""),
     ("line_endings_lf", "Line Endings: Unix (LF)", ""),
     ("line_endings_crlf", "Line Endings: Windows (CRLF)", ""),
+    ("encoding_utf8", "File Encoding: UTF-8", ""),
+    ("encoding_utf8_bom", "File Encoding: UTF-8 with BOM", ""),
+    ("encoding_utf16le", "File Encoding: UTF-16 LE", ""),
+    ("encoding_utf16be", "File Encoding: UTF-16 BE", ""),
+    ("encoding_western", "File Encoding: Western (ANSI)", ""),
     ("toggle_auto_close", "Preferences: Toggle Auto-Close Brackets", ""),
     ("toggle_hot_exit", "Preferences: Toggle Remember Unsaved Work on Exit", ""),
     ("toggle_save_on_focus_lost", "Preferences: Toggle Save When Switching Away", ""),
     ("toggle_trim_on_save", "Preferences: Toggle Trim Whitespace on Save", ""),
     ("open_settings", "Preferences: Open Settings File", ""),
     ("show_welcome", "Help: Welcome & Shortcuts", ""),
-    ("about", "Help: About Quillforge", ""),
+    ("about", "Help: About Linewright", ""),
 ];
 
 pub(crate) fn shortcut_label(id: &str) -> &'static str {
     COMMANDS.iter().find(|c| c.0 == id).map(|c| c.2).unwrap_or("")
 }
 
-impl QuillApp {
+impl LinewrightApp {
     pub(crate) fn run(&mut self, ctx: &egui::Context, id: &str) {
         self.record_command(id);
         if let Some(name) = id.strip_prefix("syntax:") {
@@ -345,6 +362,29 @@ impl QuillApp {
                 editor::jump_to_bracket(self.doc());
                 scroll = true;
             }
+            "fold" => {
+                if !self.doc().fold_here() {
+                    self.set_status("Nothing to fold here");
+                }
+                scroll = true;
+            }
+            "unfold" => self.doc().unfold_here(),
+            "fold_all" => {
+                self.doc().fold_all();
+                scroll = true;
+            }
+            "unfold_all" => {
+                self.doc().folds.clear();
+                scroll = true;
+            }
+            "next_unmatched" => {
+                if self.doc().next_unmatched() {
+                    let d = &mut self.tabs[self.active];
+                    editor::center_on_caret(d, &self.editor, &self.settings);
+                } else {
+                    self.set_status("Every bracket has a partner");
+                }
+            }
             "toggle_block_comment" => {
                 let marks = self.comment_marks();
                 editor::toggle_block_comment(self.doc(), &marks);
@@ -480,6 +520,15 @@ impl QuillApp {
             "toggle_line_numbers" => self.settings.show_line_numbers = !self.settings.show_line_numbers,
             "toggle_indent_guides" => self.settings.draw_indent_guides = !self.settings.draw_indent_guides,
             "toggle_current_line" => self.settings.highlight_line = !self.settings.highlight_line,
+            "format_document" => self.format_document(),
+            "toggle_split" => self.toggle_split(),
+            "compare_saved" => self.compare_saved(),
+            "compare_file" => self.compare_with_file(),
+            "toggle_word_wrap" => {
+                self.settings.word_wrap = !self.settings.word_wrap;
+                self.set_status(if self.settings.word_wrap { "Word wrap on" } else { "Word wrap off" });
+            }
+            "toggle_white_space" => self.settings.draw_white_space = !self.settings.draw_white_space,
             "toggle_ruler" => self.settings.ruler_column = if self.settings.ruler_column == 0 { 80 } else { 0 },
             "toggle_theme" => {
                 self.theme = if self.theme.dark { Theme::paper() } else { Theme::ember() };
@@ -525,6 +574,11 @@ impl QuillApp {
                     d.saved_version = 0;
                 }
             }
+            "encoding_utf8" => self.set_encoding(Encoding::Utf8),
+            "encoding_utf8_bom" => self.set_encoding(Encoding::Utf8Bom),
+            "encoding_utf16le" => self.set_encoding(Encoding::Utf16Le),
+            "encoding_utf16be" => self.set_encoding(Encoding::Utf16Be),
+            "encoding_western" => self.set_encoding(Encoding::Western),
             "toggle_auto_close" => self.settings.auto_match_enabled = !self.settings.auto_match_enabled,
             "toggle_hot_exit" => {
                 self.settings.hot_exit = !self.settings.hot_exit;
@@ -553,6 +607,42 @@ impl QuillApp {
             editor::ensure_caret_visible(d, &self.editor, &self.settings);
         }
         self.editor.last_activity = ctx.input(|i| i.time);
+    }
+
+    fn format_document(&mut self) {
+        let d = self.doc();
+        let text = d.text().replace("\r\n", "\n");
+        let unit = d.indent_unit();
+        let formatted = match d.language().name {
+            "JSON" => crate::pretty::json(&text, &unit),
+            _ if d.language().mode == crate::syntax::Mode::Markup => crate::pretty::xml(&text, &unit),
+            _ => Err("Only JSON and XML files can be formatted".into()),
+        };
+        match formatted {
+            Ok(mut out) => {
+                if text.ends_with('\n') {
+                    out.push('\n');
+                }
+                if out != text {
+                    d.push_undo("format", true);
+                    let end = d.doc_end();
+                    d.replace(Pos::default(), end, &out);
+                    d.set_sels(vec![Sel::at(Pos::default())]);
+                }
+                self.set_status("Formatted");
+            }
+            Err(e) => self.set_status(e),
+        }
+    }
+
+    /// Takes effect when the file is next saved.
+    fn set_encoding(&mut self, encoding: Encoding) {
+        let d = self.doc();
+        if d.encoding != encoding {
+            d.encoding = encoding;
+            d.saved_version = 0;
+            self.set_status(format!("Will save as {}", encoding.label()));
+        }
     }
 
     pub(crate) fn find_step(&mut self, backwards: bool) {
@@ -874,6 +964,8 @@ impl QuillApp {
                 Key::K => Some("delete_to_eol"),
                 Key::Backspace => Some("delete_to_bol"),
                 Key::D => Some("skip_occurrence"),
+                Key::Num1 => Some("fold_all"),
+                Key::J => Some("unfold_all"),
                 _ => None,
             };
         }
@@ -940,6 +1032,11 @@ impl QuillApp {
             (Key::Delete, true, true, false) => Some("delete_to_eol"),
             (Key::F9, false, false, false) => Some("sort_lines"),
             (Key::F9, true, false, false) => Some("sort_lines_case"),
+            (Key::OpenBracket | Key::OpenCurlyBracket, true, true, false) => Some("fold"),
+            (Key::CloseBracket | Key::CloseCurlyBracket, true, true, false) => Some("unfold"),
+            (Key::Z, false, false, true) => Some("toggle_word_wrap"),
+            (Key::I, true, true, false) => Some("format_document"),
+            (Key::Backslash, true, false, false) => Some("toggle_split"),
             (Key::M, true, false, false) => Some("jump_bracket"),
             (Key::M, true, true, false) => Some("select_brackets"),
             (Key::F2, false, false, false) => Some("next_bookmark"),

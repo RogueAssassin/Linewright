@@ -1,12 +1,12 @@
 # Rebuilds every file in packaging/icons from the icon the program draws itself:
-# PNGs (macOS, Linux) and quillforge.ico (Windows). Run after changing app_icon in src/main.rs.
+# PNGs (macOS, Linux) and linewright.ico (Windows). Run after changing app_icon in src/main.rs.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Set-Location (Split-Path -Parent $PSScriptRoot)
 cargo build --release
 if ($LASTEXITCODE) { throw 'cargo build failed' }
-$exe = Resolve-Path 'target/release/quillforge.exe'
-$tmp = Join-Path ([IO.Path]::GetTempPath()) "qf-ico-$PID"
+$exe = Resolve-Path 'target/release/linewright.exe'
+$tmp = Join-Path ([IO.Path]::GetTempPath()) "lw-ico-$PID"
 New-Item -ItemType Directory -Force $tmp | Out-Null
 
 # "@2x" names are what the macOS icon builder needs for the 64 and 1024 pixel images
@@ -44,6 +44,6 @@ foreach ($i in $images) {
     $offset += $i.Data.Length
 }
 foreach ($i in $images) { $w.Write([byte[]]$i.Data) }
-[IO.File]::WriteAllBytes((Join-Path (Get-Location) 'packaging/icons/quillforge.ico'), $ms.ToArray())
+[IO.File]::WriteAllBytes((Join-Path (Get-Location) 'packaging/icons/linewright.ico'), $ms.ToArray())
 Remove-Item -Recurse -Force $tmp
-Write-Host 'Wrote packaging/icons/quillforge.ico'
+Write-Host 'Wrote packaging/icons/linewright.ico'

@@ -1,19 +1,25 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! Quillforge — a fast, free code editor with packages.
+//! Linewright — a fast, free code editor with packages.
 
+mod abbrev;
 mod app;
 mod buffer;
 mod diagnostics;
 mod diff;
 mod editor;
+mod editorconfig;
+mod encoding;
+mod fold;
 mod formats;
 mod fuzzy;
 mod highlight;
 mod packages;
+mod pretty;
 mod settings;
 mod snippets;
 mod syntax;
 mod theme;
+mod wrap;
 
 use std::path::PathBuf;
 
@@ -60,8 +66,8 @@ fn main() -> eframe::Result<()> {
     set_app_id();
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Quillforge Code Editor")
-        .with_app_id("quillforge")
+        .with_title("Linewright Code Editor")
+        .with_app_id("linewright")
         .with_inner_size([1280.0, 800.0])
         .with_min_inner_size([480.0, 320.0])
         // large, as macOS uses this for the Dock while the app runs
@@ -85,8 +91,8 @@ fn main() -> eframe::Result<()> {
             }));
         }
     }
-    eframe::run_native("Quillforge", options, Box::new(move |cc| {
-        let mut app = app::QuillApp::new(cc, screenshot, files);
+    eframe::run_native("Linewright", options, Box::new(move |cc| {
+        let mut app = app::LinewrightApp::new(cc, screenshot, files);
         app.show_in_screenshot(show);
         Ok(Box::new(app))
     }))
@@ -101,49 +107,53 @@ fn set_app_id() {
         extern "system" {
             fn SetCurrentProcessExplicitAppUserModelID(id: *const u16) -> i32;
         }
-        let id: Vec<u16> = "app.quillforge.editor\0".encode_utf16().collect();
+        let id: Vec<u16> = "app.linewright.editor\0".encode_utf16().collect();
         // SAFETY: `id` is a NUL-terminated UTF-16 string that outlives the call.
         unsafe { SetCurrentProcessExplicitAppUserModelID(id.as_ptr()) };
     }
 }
 
-/// The app icon, drawn in code at any size: an ember-orange rounded square with a dark
-/// quill nib over a "<" code mark.
+/// The Linewright mark, drawn here so no image files ship with the source: an amber "L"
+/// (a cursor and the line it sits on) holding three indented lines of code.
 fn app_icon(n: u32) -> egui::IconData {
+    // (left, top, right, bottom, corner radius, colour) on a 64 x 64 grid, painted in order
+    const AMBER: [f32; 3] = [255.0, 178.0, 62.0];
+    const SHAPES: [(f32, f32, f32, f32, f32, [f32; 3]); 5] = [
+        (11.0, 10.0, 20.0, 54.0, 4.5, AMBER),
+        (11.0, 45.0, 54.0, 54.0, 4.5, AMBER),
+        (26.0, 12.0, 49.0, 18.5, 3.25, [238.0, 241.0, 248.0]),
+        (33.0, 23.0, 54.0, 29.5, 3.25, [64.0, 214.0, 196.0]),
+        (26.0, 34.0, 43.0, 40.5, 3.25, [137.0, 150.0, 186.0]),
+    ];
     let n = n as usize;
-    let s = n as f32 / 64.0; // design grid is 64 x 64
+    let s = n as f32 / 64.0;
     let mut rgba = vec![0u8; n * n * 4];
     for y in 0..n {
         for x in 0..n {
-            let (fx, fy) = (x as f32 / s, y as f32 / s);
-            let r = 12.0;
-            let cx = fx.clamp(r, 63.0 - r);
-            let cy = fy.clamp(r, 63.0 - r);
-            let d = ((fx - cx).powi(2) + (fy - cy).powi(2)).sqrt();
-            if d > r + 0.5 {
+            // sample the middle of the pixel; the distance to an edge gives its coverage
+            let (fx, fy) = ((x as f32 + 0.5) / s, (y as f32 + 0.5) / s);
+            let cover = |l: f32, t: f32, r: f32, b: f32, radius: f32| {
+                let dx = ((l + radius) - fx).max(fx - (r - radius));
+                let dy = ((t + radius) - fy).max(fy - (b - radius));
+                let outside = dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0) - radius;
+                (0.5 - outside * s).clamp(0.0, 1.0)
+            };
+            let alpha = cover(0.0, 0.0, 64.0, 64.0, 14.0);
+            if alpha == 0.0 {
                 continue;
             }
-            let alpha = ((r + 0.5 - d).clamp(0.0, 1.0) * 255.0) as u8;
-            let t = (fx + fy) / 128.0;
-            let (mut red, mut green, mut blue) = (255.0 - 40.0 * t, 140.0 - 60.0 * t, 66.0 + 30.0 * t);
-            // "<" mark
-            let chevron = (fx - 13.0 - (fy - 32.0).abs() * 0.7).abs() < 3.0 && (19.0..=45.0).contains(&fy);
-            // quill: a slanted blade from top right to a nib at bottom centre, with a slit
-            let along = (fx - 30.0) * 0.6 + (fy - 50.0) * -0.8; // distance along the blade
-            let across = (fx - 30.0) * 0.8 + (fy - 50.0) * 0.6;
-            let width = (along * 0.16).clamp(0.0, 6.0);
-            let blade = (0.0..=40.0).contains(&along) && across.abs() < width;
-            let slit = (2.0..=14.0).contains(&along) && across.abs() < 0.8;
-            if (chevron || blade) && !slit {
-                red = 31.0;
-                green = 34.0;
-                blue = 40.0;
+            // deep slate, a little lighter towards the top left
+            let k = (fx + fy) / 128.0;
+            let mut colour = [44.0 - 22.0 * k, 54.0 - 27.0 * k, 84.0 - 40.0 * k];
+            for &(l, t, r, b, radius, paint) in &SHAPES {
+                let c = cover(l, t, r, b, radius);
+                for (have, want) in colour.iter_mut().zip(paint) {
+                    *have += (want - *have) * c;
+                }
             }
             let i = (y * n + x) * 4;
-            rgba[i] = red as u8;
-            rgba[i + 1] = green as u8;
-            rgba[i + 2] = blue as u8;
-            rgba[i + 3] = alpha;
+            rgba[i..i + 3].copy_from_slice(&colour.map(|v| v.round() as u8));
+            rgba[i + 3] = (alpha * 255.0).round() as u8;
         }
     }
     egui::IconData { rgba, width: n as u32, height: n as u32 }

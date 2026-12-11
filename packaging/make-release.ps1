@@ -1,4 +1,4 @@
-# Gathers a release folder: release/Quillforge-<version>/ with the source, build guide,
+# Gathers a release folder: release/Linewright-<version>/ with the source, build guide,
 # changelog, any installers from dist/, and a source zip.
 # Run from anywhere with PowerShell 7 (pwsh) or Windows PowerShell: ./packaging/make-release.ps1
 $ErrorActionPreference = 'Stop'
@@ -6,7 +6,7 @@ $app = Split-Path -Parent $PSScriptRoot
 Set-Location $app
 
 $version = (Select-String -Path 'Cargo.toml' -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
-$name = "Quillforge-$version"
+$name = "Linewright-$version"
 $out = Join-Path $app "release/$name"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -14,7 +14,7 @@ New-Item -ItemType Directory -Force $out | Out-Null
 # source: everything needed to build, nothing built
 $src = Join-Path $out 'source'
 New-Item -ItemType Directory -Force $src | Out-Null
-$items = @('Cargo.toml', 'Cargo.lock', 'build.rs', 'src', 'packages', 'packaging', '.github', '.gitignore', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'LICENSE-APACHE-2.0.txt','BUILDING.md', 'CHANGELOG.md')
+$items = @('Cargo.toml', 'Cargo.lock', 'build.rs', 'src', 'packages', 'packaging', '.github', '.gitignore', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md','BUILDING.md', 'CHANGELOG.md')
 foreach ($i in $items) {
     if (Test-Path $i) { Copy-Item -Recurse -Force $i (Join-Path $src $i) }
 }
@@ -33,7 +33,7 @@ foreach ($pair in @(@('windows', '*.exe'), @('macos', '*.dmg'), @('linux', '*.de
 }
 
 $readme = @"
-# Quillforge $version
+# Linewright $version
 
 A fast, free code editor with packages.
 Developed by Stephen Feil (RogueAssassin) - https://github.com/RogueAssassin

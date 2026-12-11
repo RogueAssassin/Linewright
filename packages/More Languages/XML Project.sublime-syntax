@@ -1,0 +1,29 @@
+%YAML 1.2
+---
+name: XML and Markup
+file_extensions: [csproj, fsproj, vbproj, vcxproj, props, targets, xaml, axaml, resx, config, manifest, nuspec, vue, svelte]
+scope: text.xml.qf
+contexts:
+  main:
+    - match: '<!--'
+      push:
+        - meta_scope: comment.block
+        - match: '-->'
+          pop: true
+    - match: '</?[A-Za-z_?!][\w.:-]*'
+      scope: entity.name.tag
+      push:
+        - match: '[/?]?>'
+          scope: entity.name.tag
+          pop: true
+        - match: '[\w.:@#-]+(?=\s*=)'
+          scope: entity.other.attribute-name
+        - match: '"[^"]*"|''[^'']*'''
+          scope: string.quoted
+        - match: '"'
+          push:
+            - meta_scope: string.quoted
+            - match: '"'
+              pop: true
+    - match: '&#?\w+;'
+      scope: constant.character

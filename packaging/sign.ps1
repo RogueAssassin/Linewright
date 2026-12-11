@@ -1,15 +1,15 @@
 # Authenticode-signs one file with a certificate from the Windows certificate store.
-#   QF_SIGN_THUMBPRINT  thumbprint of a code-signing certificate (required)
-#   QF_TIMESTAMP_URL    RFC 3161 / Authenticode timestamp server (optional)
+#   LW_SIGN_THUMBPRINT  thumbprint of a code-signing certificate (required)
+#   LW_TIMESTAMP_URL    RFC 3161 / Authenticode timestamp server (optional)
 param([Parameter(Mandatory = $true)][string]$Path)
 $ErrorActionPreference = 'Stop'
 
-$thumb = $env:QF_SIGN_THUMBPRINT
+$thumb = $env:LW_SIGN_THUMBPRINT
 $cert = Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\My -CodeSigningCert |
     Where-Object { $_.Thumbprint -eq $thumb -and $_.HasPrivateKey } | Select-Object -First 1
 if (-not $cert) { throw "No code-signing certificate with a private key and thumbprint $thumb." }
 
-$server = if ($env:QF_TIMESTAMP_URL) { $env:QF_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
+$server = if ($env:LW_TIMESTAMP_URL) { $env:LW_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
 $result = Set-AuthenticodeSignature -FilePath $Path -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $server
 
 # A self-signed certificate reports "not trusted" on machines that don't have it installed,

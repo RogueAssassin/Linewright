@@ -1,5 +1,5 @@
 ; Copied from cargo-packager 0.11.8 (MIT OR Apache-2.0), src/package/nsis/installer.nsi.
-; Quillforge changes are marked below. Refresh this copy when upgrading cargo-packager.
+; Linewright changes are marked below. Refresh this copy when upgrading cargo-packager.
 ; Set the compression algorithm.
 !if "{{compression}}" == ""
   SetCompressor /SOLID lzma
@@ -49,7 +49,7 @@ OutFile "${OUTFILE}"
 
 VIProductVersion "${VERSIONWITHBUILD}"
 VIAddVersionKey "ProductName" "${PRODUCTNAME}"
-; Quillforge change: publisher on the installer file
+; Linewright change: publisher on the installer file
 VIAddVersionKey "CompanyName" "${MANUFACTURER}"
 VIAddVersionKey "FileDescription" "${SHORTDESCRIPTION}"
 VIAddVersionKey "LegalCopyright" "${COPYRIGHT}"
@@ -94,7 +94,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 ; installer icon
 !if "${INSTALLERICON}" != ""
   !define MUI_ICON "${INSTALLERICON}"
-  ; Quillforge change: use the same icon for uninstall.exe
+  ; Linewright change: use the same icon for uninstall.exe
   !define MUI_UNICON "${INSTALLERICON}"
 !endif
 

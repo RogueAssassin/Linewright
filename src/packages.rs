@@ -506,7 +506,7 @@ mod tests {
     #[test]
     fn archives_are_read_without_escaping_their_folder() {
         use std::io::Write;
-        let path = std::env::temp_dir().join(format!("quillforge-zip-{}.sublime-package", std::process::id()));
+        let path = std::env::temp_dir().join(format!("linewright-zip-{}.sublime-package", std::process::id()));
         let mut z = zip::ZipWriter::new(std::fs::File::create(&path).expect("create archive"));
         for name in ["ok/file.txt", "../outside.txt"] {
             z.start_file(name, zip::write::SimpleFileOptions::default()).expect("start entry");
@@ -526,13 +526,43 @@ mod tests {
             assert!(p.errors.is_empty(), "{want}: {:?}", p.errors);
         }
         let names: Vec<&str> = syntaxes.iter().map(|(_, d)| d.name.as_str()).collect();
-        assert!(names.contains(&"C# Enhanced") && names.contains(&"PowerShell Enhanced") && names.contains(&"SQF"), "{names:?}");
+        assert!(names.contains(&"C# Enhanced") && names.contains(&"PowerShell Enhanced") && names.contains(&"SQF Enhanced"), "{names:?}");
         assert!(set.snippets.iter().any(|s| s.trigger == "trycatch"));
         assert!(set.builds.iter().any(|b| b.name == "CSharp Analyze"));
         assert!(set.commands.iter().any(|c| c.command == "code_diagnostics_analyze"));
         assert_eq!(set.setting("Code Diagnostics.sublime-settings", "timeout_seconds"), Some(&Value::from(120)));
         // the package syntaxes build together with the built-in set
         let reg = crate::highlight::Registry::build(syntaxes);
-        assert!(reg.set.find_syntax_by_name("SQF").is_some());
+        assert!(reg.set.find_syntax_by_name("SQF Enhanced").is_some());
+    }
+
+    #[test]
+    fn common_file_types_get_colouring() {
+        let reg = crate::highlight::Registry::build(load(&[]).1);
+        for file in ["a.ts", "a.tsx", "a.jsx", "a.toml", "a.ini", "a.kt", "a.swift", "a.dart", "Dockerfile", "a.scss", "a.less", "a.vue", "a.xaml", "a.csproj", "a.sqf", "a.cs", "a.ps1"] {
+            assert_ne!(reg.detect(Some(std::path::Path::new(file)), ""), "Plain Text", "{file}");
+        }
+    }
+
+    /// The word in each line must be coloured as code, not swallowed by a comment or string.
+    #[test]
+    fn built_in_syntaxes_end_their_comments_and_strings() {
+        let theme = crate::theme::Theme::by_name("dark");
+        crate::highlight::install(crate::highlight::Registry::build(load(&[]).1));
+        for (syntax, line) in [
+            ("C# Enhanced", "x = a / b; return;"),
+            ("C# Enhanced", "/* note */ return;"),
+            ("C# Enhanced", "s = \"a\\\"b\"; return;"),
+            ("SQF Enhanced", "_p = \"C:\\\"; if (true) then {};"),
+            ("SQF Enhanced", "/* note */ if (_x / 2 > 1) then {};"),
+            ("TypeScript", "const s = 'a\\'b'; return;"),
+            ("TypeScript", "const t = `x ${y}`; return;"),
+            ("Kotlin", "val x = a / b /* c */; return"),
+        ] {
+            let lines = [std::rc::Rc::new(line.chars().collect::<Vec<char>>())];
+            let colors = crate::highlight::Cache::default().line_colors(&lines, 0, syntax, &theme);
+            let word = line.find("return").or_else(|| line.find("if (")).expect("a keyword");
+            assert_eq!(colors[word], theme.keyword, "{syntax}: {line}");
+        }
     }
 }

@@ -1,7 +1,7 @@
 name: Installers
 
-# Builds Quillforge installers for Windows, macOS and Linux.
-# Push a tag like v1.2.3, or run it from the Actions tab.
+# Builds Linewright installers for Windows, macOS and Linux.
+# Push a tag like v1.3.0, or run it from the Actions tab.
 on:
   workflow_dispatch:
   push:
@@ -47,5 +47,5 @@ jobs:
         run: cargo packager --release --formats ${{ matrix.formats }}
       - uses: actions/upload-artifact@v4
         with:
-          name: quillforge-${{ runner.os }}
+          name: linewright-${{ runner.os }}
           path: dist/*

@@ -34,10 +34,11 @@ pub fn registry() -> Arc<Registry> {
         }
     }
     let r = Arc::new(Registry::build(Vec::new()));
-    if let Ok(mut w) = REGISTRY.write() {
-        *w = Some(r.clone());
+    match REGISTRY.write() {
+        // never replace one that was installed while this was being built
+        Ok(mut w) => w.get_or_insert(r).clone(),
+        Err(_) => r,
     }
-    r
 }
 
 pub fn install(r: Registry) {

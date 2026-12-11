@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0
+
+* Quillforge is now called Linewright, with a new logo. Settings and packages are copied across
+  the first time it runs.
+* Code folding: a block starts on a line ending in `{` and stops at the line starting with `}`.
+  Selected lines can be folded too.
+* Brackets with no partner are marked in red, with Goto > Next Unmatched Bracket.
+* The SQF package is now Linewright's own (SQF Enhanced), replacing the third-party one.
+* Fixed C# colouring treating `/` as the start of a comment.
+* Fixed saving turning UTF-16 and non-UTF-8 files into UTF-8; the encoding can also be chosen.
+* Colouring for TypeScript, TSX/JSX, TOML/INI, Kotlin, Swift, Dart, Dockerfile, SCSS/LESS and XML project files.
+* Word wrap, split view, show spaces and tabs, and compare files.
+* Format JSON or XML, HTML abbreviations, `.editorconfig` support, and drag and drop.
+
 ## 1.2.3
 
 * Now described as Quillforge Code Editor.

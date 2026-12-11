@@ -1,8 +1,8 @@
 [package]
-name = "quillforge"
-version = "1.2.3"
+name = "linewright"
+version = "1.3.0"
 edition = "2021"
-description = "Quillforge Code Editor - fast and free, with packages"
+description = "Linewright Code Editor - fast and free, with packages"
 authors = ["Stephen Feil (RogueAssassin)"]
 homepage = "https://github.com/RogueAssassin"
 license = "MIT"
@@ -48,8 +48,8 @@ opt-level = 2
 # Installers for Windows (NSIS), macOS (.app/.dmg) and Linux (.deb/AppImage), made with
 # cargo-packager on each system: see packaging/README.md.
 [package.metadata.packager]
-product-name = "Quillforge"
-identifier = "app.quillforge.editor"
+product-name = "Linewright"
+identifier = "app.linewright.editor"
 category = "DeveloperTool"
 description = "A fast, free code editor with packages"
 publisher = "Stephen Feil (RogueAssassin)"
@@ -59,18 +59,18 @@ copyright = "Copyright (c) 2026 Stephen Feil (RogueAssassin)"
 before-packaging-command = "cargo build --release"
 out-dir = "dist"
 icons = ["packaging/icons/icon-16.png", "packaging/icons/icon-32.png", "packaging/icons/icon-32@2x.png", "packaging/icons/icon-128.png", "packaging/icons/icon-256.png", "packaging/icons/icon-512.png", "packaging/icons/icon-512@2x.png"]
-binaries = [{ path = "quillforge", main = true }]
+binaries = [{ path = "linewright", main = true }]
 formats = ["nsis", "app", "dmg", "deb", "appimage"]
-resources = ["LICENSE", "THIRD-PARTY-NOTICES.md", "LICENSE-APACHE-2.0.txt"]
+resources = ["LICENSE", "THIRD-PARTY-NOTICES.md"]
 
 [package.metadata.packager.nsis]
 # Program Files install: what managed-device application control (AppLocker/WDAC) expects.
 installer-mode = "perMachine"
-installer-icon = "packaging/icons/quillforge.ico"
+installer-icon = "packaging/icons/linewright.ico"
 # the stock template plus one line giving the uninstaller the same icon
 template = "packaging/installer.nsi"
 
 [package.metadata.packager.windows]
-# Signs the program, uninstaller and installer. Does nothing unless QF_SIGN_THUMBPRINT is set;
+# Signs the program, uninstaller and installer. Does nothing unless LW_SIGN_THUMBPRINT is set;
 # packaging/ must be on PATH (build-installer.ps1 and the workflow add it).
-sign-command = "cmd /d /c qf-sign.cmd %1"
+sign-command = "cmd /d /c lw-sign.cmd %1"

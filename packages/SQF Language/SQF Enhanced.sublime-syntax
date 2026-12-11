@@ -1,0 +1,80 @@
+%YAML 1.2
+---
+name: SQF Enhanced
+file_extensions: [sqf, sqs, fsm]
+scope: source.sqf.enhanced
+contexts:
+  main:
+    - include: comments
+    - include: strings
+    - match: '^\s*#\s*(include|define|undef|ifdef|ifndef|else|endif)\b'
+      scope: keyword.other.preprocessor.sqf
+    - match: '\b(TODO|FIXME|BUG|HACK)\b'
+      scope: invalid.deprecated.marker.sqf
+    - match: '(?i)\b(if|then|else|exitWith|for|from|to|step|do|forEach|while|waitUntil|switch|case|default|try|catch|throw|breakOut|breakTo|breakWith|continue|continueWith|scopeName|with)\b'
+      scope: keyword.control.sqf
+    - match: '(?i)\b(private|params|call|spawn|execVM|compile|compileFinal|isNil)\b'
+      scope: storage.modifier.sqf
+    - match: '(?i)\b(and|or|not|mod|atan2|isEqualTo|isNotEqualTo|isEqualType|in)\b'
+      scope: keyword.operator.word.sqf
+    - match: '(?i)\b(true|false|nil|objNull|grpNull|locationNull|controlNull|displayNull|scriptNull|configNull|west|east|resistance|independent|civilian|sideLogic|sideUnknown)\b'
+      scope: constant.language.sqf
+    - match: '(?i)\b(_this|_x|_y|_forEachIndex|_exception|this|thisList|thisTrigger|player)\b'
+      scope: variable.language.sqf
+    - match: '\b_[A-Za-z0-9_]+\b'
+      scope: variable.parameter.local.sqf
+    - match: '(?i)\b[A-Za-z]\w*_fnc_\w+\b'
+      scope: entity.name.function.sqf
+    - include: commands
+    - match: '0[xX][0-9A-Fa-f]+\b|\$[0-9A-Fa-f]+\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b'
+      scope: constant.numeric.sqf
+    - match: '==|!=|<=|>=|&&|\|\||>>|[-+*/%^=<>!#:]'
+      scope: keyword.operator.sqf
+    - match: '[{}()\[\];,]'
+      scope: punctuation.section.sqf
+  commands:
+    # objects, units and vehicles
+    - match: '(?i)\b(createVehicle|createVehicleLocal|createUnit|createGroup|createAgent|createCenter|deleteVehicle|deleteGroup|alive|damage|setDamage|getDammage|position|getPos|getPosATL|getPosASL|getPosWorld|setPos|setPosATL|setPosASL|getDir|setDir|distance|distance2D|vehicle|crew|driver|gunner|commander|group|units|leader|side|typeOf|isKindOf|isPlayer|name|rank|setCaptive|allowDamage|enableSimulation|enableSimulationGlobal|hideObject|hideObjectGlobal|attachTo|detach|nearestObjects|nearObjects|nearEntities|allUnits|allPlayers|vehicles|nearestObject|moveInAny|moveInDriver|moveInCargo|assignedTeam|joinSilent|doMove|commandMove|doStop|setBehaviour|setCombatMode|setSpeedMode|addWaypoint)\b'
+      scope: support.function.object.sqf
+    # inventory
+    - match: '(?i)\b(addWeapon|removeWeapon|removeAllWeapons|addMagazine|removeMagazine|addItem|removeItem|assignItem|linkItem|unlinkItem|addUniform|addVest|addBackpack|removeBackpack|addHeadgear|addGoggles|primaryWeapon|secondaryWeapon|handgunWeapon|currentWeapon|weapons|magazines|items|uniform|vest|backpack|headgear)\b'
+      scope: support.function.inventory.sqf
+    # variables, events and the network
+    - match: '(?i)\b(setVariable|getVariable|publicVariable|publicVariableServer|publicVariableClient|addPublicVariableEventHandler|addEventHandler|addMPEventHandler|removeEventHandler|removeAllEventHandlers|addMissionEventHandler|addAction|removeAction|remoteExec|remoteExecCall|isServer|isDedicated|hasInterface|isMultiplayer|clientOwner|owner|setOwner|netId|objectFromNetId|local|serverTime|time|diag_tickTime|diag_log|sleep|uiSleep|terminate|scriptDone|canSuspend)\b'
+      scope: support.function.network.sqf
+    # arrays, text and numbers
+    - match: '(?i)\b(count|select|apply|findIf|find|pushBack|pushBackUnique|append|insert|deleteAt|deleteRange|resize|sort|reverse|set|createHashMap|createHashMapFromArray|get|getOrDefault|keys|values|format|formatText|str|parseNumber|toLower|toUpper|toArray|toString|splitString|joinString|trim|abs|floor|ceil|round|random|selectRandom|min|max|sqrt|sin|cos|tan)\b'
+      scope: support.function.data.sqf
+    # screen, map, sound and config
+    - match: '(?i)\b(hint|hintSilent|hintC|systemChat|sideChat|globalChat|titleText|cutText|createDialog|createDisplay|closeDialog|closeDisplay|findDisplay|displayCtrl|ctrlCreate|ctrlSetText|ctrlText|lbAdd|lbClear|lbCurSel|createMarker|createMarkerLocal|deleteMarker|setMarkerPos|setMarkerType|setMarkerText|setMarkerColor|playSound|playSound3D|say3D|configFile|missionConfigFile|configName|getText|getNumber|getArray|isClass|configProperties|missionNamespace|uiNamespace|profileNamespace|parsingNamespace|saveProfileNamespace|createTrigger|setTriggerActivation|setTriggerStatements)\b'
+      scope: support.function.interface.sqf
+  comments:
+    - match: '//.*$'
+      scope: comment.line.double-slash.sqf
+    - match: '/\*'
+      scope: punctuation.definition.comment.begin.sqf
+      push:
+        - meta_scope: comment.block.sqf
+        - match: '\*/'
+          scope: punctuation.definition.comment.end.sqf
+          pop: true
+  strings:
+    # SQF has no backslash escapes: a quote is doubled instead
+    - match: '"'
+      scope: punctuation.definition.string.begin.sqf
+      push:
+        - meta_scope: string.quoted.double.sqf
+        - match: '""'
+          scope: constant.character.escape.sqf
+        - match: '"'
+          scope: punctuation.definition.string.end.sqf
+          pop: true
+    - match: "'"
+      scope: punctuation.definition.string.begin.sqf
+      push:
+        - meta_scope: string.quoted.single.sqf
+        - match: "''"
+          scope: constant.character.escape.sqf
+        - match: "'"
+          scope: punctuation.definition.string.end.sqf
+          pop: true
