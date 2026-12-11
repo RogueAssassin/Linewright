@@ -368,7 +368,7 @@ impl LinewrightApp {
         let mut action: Option<(&'static str, String)> = None;
         let t = self.theme.clone();
         let reg = crate::highlight::registry();
-        let builtin_langs = reg.names().len().saturating_sub(reg.package_syntaxes.len());
+        let languages = reg.names().len();
         egui::Window::new("Package Manager").open(&mut open).default_size([640.0, 520.0]).resizable(true).collapsible(false).show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Install Package…").on_hover_text("A .sublime-package or .zip, or single package files").clicked() {
@@ -384,7 +384,7 @@ impl LinewrightApp {
                     action = Some(("cmd", "reload_packages".into()));
                 }
             });
-            ui.label(RichText::new(format!("{builtin_langs} languages are built in. Packages add syntaxes, snippets, completions, build systems, settings and menu commands in the same formats Sublime Text packages use. Python plugins are listed but not run.")).color(t.chrome_text).size(12.0));
+            ui.label(RichText::new(format!("{languages} languages are available. Packages add syntaxes, snippets, completions, build systems, settings and menu commands in the same formats Sublime Text packages use. Python plugins are listed but not run.")).color(t.chrome_text).size(12.0));
             ui.separator();
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 for p in &self.packages.packages {

@@ -9,7 +9,7 @@ Developed by Stephen Feil (RogueAssassin), https://github.com/RogueAssassin
 
 | System | Versions | Processors | Installer | Notes |
 |---|---|---|---|---|
-| Windows | 10, 11 | x64 (x86_64) | `.exe` setup (NSIS) | ARM64 builds from source (`aarch64-pc-windows-msvc`) |
+| Windows | 10, 11, Server 2016 and later | x64 (x86_64) | `.exe` setup (NSIS) | Draws with DirectX 12, in software if there is no graphics card. ARM64 builds from source (`aarch64-pc-windows-msvc`) |
 | macOS | 11 Big Sur and later | Apple Silicon (arm64), Intel (x86_64) | `.app` in a `.dmg` | Build on a Mac; universal builds need both targets |
 | Linux | Ubuntu 22.04+, Debian 12+, Fedora 38+ and similar | x86_64, arm64 (aarch64) | `.deb`, `.AppImage` | X11 or Wayland, OpenGL 3.3 or newer |
 
@@ -106,6 +106,9 @@ build is unsigned; the GitHub workflow builds are unsigned too.
   Root and Trusted Publishers, for example by Intune or Group Policy).
 * Public PCs: you need a certificate from a publicly trusted authority.
 
+With the Visual C++ toolchain, `build-installer.ps1` and the GitHub workflow build the C++ runtime
+into the program. A plain `cargo build` does not, so its `.exe` needs that runtime installed.
+
 The installer installs to Program Files (needs administrator rights). Silent install: `/S`.
 
 ## 4. Make a release folder
@@ -120,7 +123,7 @@ source, this guide, the changelog and any installers in `dist/` into
 |---|---|
 | `src/` | the program |
 | `src/app/` | the window: commands, panels, Package Manager, completion, About |
-| `packages/` | built-in packages compiled into the program (CSharp Language, PowerShell Language, SQF Language, Code Diagnostics) |
+| `packages/` | built-in packages compiled into the program (CSharp Language, PowerShell Language, SQF Language, More Languages, Code Diagnostics) |
 | `packaging/` | installer scripts, icons and notes |
 | `build.rs` | records the build date and target for the About window |
 | `.github/workflows/` | automatic installer builds for all three systems |

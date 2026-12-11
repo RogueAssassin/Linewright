@@ -7,7 +7,7 @@ under `[package.metadata.packager]`.
 
 | System  | Installer                         | Made on |
 |---------|-----------------------------------|---------|
-| Windows | `Linewright_x.y.z_x64-setup.exe` (NSIS) | Windows |
+| Windows | `linewright_x.y.z_x64-setup.exe` (NSIS) | Windows |
 | macOS   | `Linewright.app` and `.dmg`       | a Mac   |
 | Linux   | `.deb` and `.AppImage`            | Linux   |
 

@@ -54,6 +54,8 @@ A fast, free, open-source code editor with Sublime Text-compatible packages, wri
 
 * Dark and light themes, full screen and distraction-free modes
 * Remembers open tabs and unsaved work between sessions
+* Open with Linewright in the Windows right-click menu
+* Tells you when a new version is out, and on Windows installs it when you click
 
 ## Screenshots
 
@@ -74,14 +76,16 @@ From 1.3.2, Linewright checks GitHub for a newer version when it starts and tell
 one. Nothing is installed unless you click, and the check can be turned off in the Help menu
 (`"check_for_updates": false` in the settings file).
 
-Releases up to 1.2.3 were published under the earlier name, Quillforge, and their files say so.
-
 | System | File | Install |
 |---|---|---|
 | Windows 10/11 and Server 2016 or later, x64 | `linewright_<version>_x64-setup.exe` | Run it. Installs to Program Files (needs administrator rights); `/S` for silent. Adds Open with Linewright to the right-click menu |
 | macOS 11+, Apple Silicon | `Linewright_<version>_aarch64.dmg` | Open it and drag Linewright to Applications |
 | Debian / Ubuntu, x86_64 | `linewright_<version>_amd64.deb` | `sudo apt install ./linewright_<version>_amd64.deb` |
 | Other Linux, x86_64 | `linewright_<version>_x86_64.AppImage` | `chmod +x` the file, then run it |
+
+On Windows 11, Open with Linewright is under **Show more options**. Windows draws with DirectX 12
+and falls back to software rendering on servers and virtual machines with no graphics card. If a
+graphics driver misbehaves, set the environment variable `LINEWRIGHT_SOFTWARE_RENDER=1`.
 
 Intel Macs and other processors can [build from source](BUILDING.md).
 
@@ -99,6 +103,7 @@ settings and menu commands. Python plugins are listed but not run. Add your own 
 | CSharp Language | C# syntax, snippets and build commands |
 | PowerShell Language | PowerShell syntax, snippets and analysis |
 | SQF Language | SQF (Bohemia's scripting language) syntax and snippets |
+| More Languages | Colouring for TypeScript, Kotlin, Swift, F#, Visual Basic, Zig, Terraform and others |
 | Code Diagnostics | Error and warning markers for PowerShell and C# |
 
 Code Diagnostics checks PowerShell files when you save. C# checks run `dotnet build`, which can run
@@ -149,9 +154,10 @@ linewright path/to/file-or-folder
 
 Releases are not yet signed with a publicly trusted certificate.
 
-Privacy: this program will not transfer any information to other networked systems unless
-specifically requested by the user or the person installing or operating it. Commands you run from
-the editor, such as builds, follow their own network behaviour.
+Privacy: when it starts, Linewright asks GitHub for the latest release number. GitHub receives the
+request, your IP address and the Linewright version; nothing about you or your files is sent. Turn
+this off with **Help > Toggle Update Check at Startup**. Otherwise nothing is transferred unless you
+ask for it. Commands you run from the editor, such as builds, follow their own network behaviour.
 
 ## Licence
 
