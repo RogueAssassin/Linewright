@@ -111,12 +111,6 @@ into the program. A plain `cargo build` does not, so its `.exe` needs that runti
 
 The installer installs to Program Files (needs administrator rights). Silent install: `/S`.
 
-## 4. Make a release folder
-
-`./packaging/make-release.ps1` (Windows PowerShell 7 or `pwsh` on macOS/Linux) gathers the
-source, this guide, the changelog and any installers in `dist/` into
-`release/Linewright-<version>/`, plus a source `.zip`.
-
 ## What's in the source
 
 | Folder / file | What it is |

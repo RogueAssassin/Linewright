@@ -503,7 +503,7 @@ pub fn show(
         for h in &changes {
             let x = rect.left() + gutter_w - 6.0;
             if h.len > 0 && (h.start..h.start + h.len).contains(&l) {
-                let color = if h.old_len == 0 { Color32::from_rgb(0x4c, 0xb0, 0x6a) } else { theme.accent };
+                let color = if h.old_len == 0 { Color32::from_rgb(0x5c, 0xc8, 0x78) } else { theme.warm };
                 painter.rect_filled(Rect::from_min_size(Pos2::new(x, y), Vec2::new(3.0, st.line_h)), 0.0, color);
             } else if h.len == 0 && h.start.min(doc.line_count() - 1) == l && seg.start == 0 {
                 painter.rect_filled(Rect::from_min_size(Pos2::new(x - 2.0, y), Vec2::new(7.0, 2.0)), 0.0, theme.error);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+* New look, "Signal": fresh dark and light themes, an icon strip for files, find in folder,
+  packages and settings, file-type badges on tabs and in the sidebar, underlined tabs and a
+  coloured status bar. A theme chosen in an earlier version carries over to its new version.
+
 ## 1.3.2
 
 * Windows Server: Linewright now starts on servers and virtual machines. It draws with DirectX 12,

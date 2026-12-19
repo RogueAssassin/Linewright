@@ -75,7 +75,7 @@ impl Default for Settings {
             line_padding_top: 0.0,
             line_padding_bottom: 0.0,
             margin: 4.0,
-            theme: "Ember (dark)".into(),
+            theme: "Signal (dark)".into(),
             tab_size: 4,
             translate_tabs_to_spaces: false,
             detect_indentation: true,

@@ -13,14 +13,35 @@ impl LinewrightApp {
         let t = self.theme.clone();
         if !self.distraction_free {
             egui::TopBottomPanel::top("menu").frame(egui::Frame::default().fill(t.chrome).inner_margin(egui::Margin::symmetric(6, 2))).show(ctx, |ui| self.menu_bar(ui));
-            egui::TopBottomPanel::top("tabs")
-                .frame(egui::Frame::default().fill(t.chrome).inner_margin(egui::Margin { left: 4, right: 4, top: 4, bottom: 0 }))
-                .show_separator_line(false)
-                .show(ctx, |ui| self.tab_bar(ui));
             egui::TopBottomPanel::bottom("status")
-                .frame(egui::Frame::default().fill(t.status_bar).inner_margin(egui::Margin::symmetric(10, 3)))
+                .frame(egui::Frame::default().fill(t.status_bar).inner_margin(egui::Margin::symmetric(10, 4)))
                 .show_separator_line(false)
                 .show(ctx, |ui| self.status_bar(ui));
+        }
+        if !self.distraction_free {
+            egui::SidePanel::left("rail")
+                .exact_width(chrome::RAIL_W)
+                .resizable(false)
+                .frame(egui::Frame::default().fill(t.rail))
+                .show_separator_line(false)
+                .show(ctx, |ui| self.rail(ui));
+        }
+        if self.settings.show_sidebar && !self.distraction_free {
+            let resp = egui::SidePanel::left("sidebar")
+                .resizable(true)
+                .default_width(self.settings.sidebar_width)
+                .width_range(140.0..=520.0)
+                .frame(egui::Frame::default().fill(t.sidebar).inner_margin(egui::Margin::symmetric(8, 4)))
+                .show_separator_line(false)
+                .show(ctx, |ui| self.sidebar(ui));
+            self.settings.sidebar_width = resp.response.rect.width();
+        }
+
+        if !self.distraction_free {
+            egui::TopBottomPanel::top("tabs")
+                .frame(egui::Frame::default().fill(t.chrome).inner_margin(egui::Margin::ZERO))
+                .show_separator_line(false)
+                .show(ctx, |ui| self.tab_bar(ui));
         }
         if self.output.visible {
             egui::TopBottomPanel::bottom("output")
@@ -32,21 +53,10 @@ impl LinewrightApp {
         if self.find.open {
             egui::TopBottomPanel::bottom("find").frame(egui::Frame::default().fill(t.chrome).inner_margin(egui::Margin::symmetric(8, 2))).show(ctx, |ui| self.find_bar(ui, ctx));
         }
-        if self.settings.show_sidebar && !self.distraction_free {
-            let resp = egui::SidePanel::left("sidebar")
-                .resizable(true)
-                .default_width(self.settings.sidebar_width)
-                .width_range(140.0..=520.0)
-                .frame(egui::Frame::default().fill(t.sidebar).inner_margin(egui::Margin::symmetric(10, 4)))
-                .show_separator_line(false)
-                .show(ctx, |ui| self.sidebar(ui));
-            self.settings.sidebar_width = resp.response.rect.width();
-        }
-
         let find_q = if self.find.open && !self.find.in_files { self.find.query.clone() } else { FindQuery::default() };
         let mut menu_cmd = None;
         let distraction_free = self.distraction_free;
-        egui::CentralPanel::default().frame(egui::Frame::default().fill(t.background)).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::default().fill(t.background).inner_margin(egui::Margin { top: 5, ..Default::default() })).show(ctx, |ui| {
             if distraction_free {
                 let pad = ((ui.available_width() - 900.0) / 2.0).max(0.0);
                 let r = ui.available_rect_before_wrap().shrink2(Vec2::new(pad, 0.0));
@@ -285,14 +295,14 @@ impl LinewrightApp {
         let mut new_tab = false;
         egui::ScrollArea::horizontal().id_salt("tabs").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
+                ui.spacing_mut().item_spacing.x = 0.0;
                 let hover = ui.input(|i| i.pointer.hover_pos());
                 for (i, d) in self.tabs.iter().enumerate() {
                     let active = i == self.active;
                     let title = d.title();
                     let font = FontId::proportional(13.0);
                     let text_w = ui.fonts(|f| f.layout_no_wrap(title.clone(), font.clone(), Color32::WHITE).size().x);
-                    let size = Vec2::new((text_w + 50.0).max(110.0), 32.0);
+                    let size = Vec2::new((text_w + 76.0).max(130.0), chrome::TAB_H);
                     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
                     let p = ui.painter();
                     let fill = if active {
@@ -302,16 +312,17 @@ impl LinewrightApp {
                     } else {
                         t.tab_inactive
                     };
-                    p.rect_filled(rect, egui::CornerRadius { nw: 6, ne: 6, sw: 0, se: 0 }, fill);
+                    p.rect_filled(rect, 0.0, fill);
                     if active {
-                        p.rect_filled(egui::Rect::from_min_size(rect.min, Vec2::new(rect.width(), 2.0)), 0.0, t.accent);
+                        p.rect_filled(egui::Rect::from_min_max(egui::Pos2::new(rect.left(), rect.bottom() - 2.0), rect.max), 0.0, t.accent);
                     }
                     let color = if active { t.foreground } else { t.chrome_text };
-                    p.text(egui::Pos2::new(rect.left() + 14.0, rect.center().y), Align2::LEFT_CENTER, &title, font, color);
+                    chrome::badge(p, egui::Pos2::new(rect.left() + 12.0, rect.center().y), &title);
+                    p.text(egui::Pos2::new(rect.left() + 42.0, rect.center().y), Align2::LEFT_CENTER, &title, font, color);
                     let close_rect = egui::Rect::from_center_size(egui::Pos2::new(rect.right() - 16.0, rect.center().y), Vec2::splat(16.0));
                     let over_close = hover.is_some_and(|h| close_rect.contains(h));
                     if d.is_dirty() && !over_close {
-                        p.circle_filled(close_rect.center(), 4.0, color);
+                        p.circle_filled(close_rect.center(), 4.0, t.warm);
                     } else if resp.hovered() || active {
                         if over_close {
                             p.rect_filled(close_rect, 3.0, t.popup_selected);
@@ -335,7 +346,7 @@ impl LinewrightApp {
                     let tip = d.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "Not saved yet".into());
                     resp.on_hover_text(tip);
                 }
-                let (rect, resp) = ui.allocate_exact_size(Vec2::new(32.0, 32.0), Sense::click());
+                let (rect, resp) = ui.allocate_exact_size(Vec2::new(chrome::TAB_H, chrome::TAB_H), Sense::click());
                 ui.painter().text(rect.center(), Align2::CENTER_CENTER, "+", FontId::proportional(18.0), t.chrome_text);
                 if resp.on_hover_text("New file (Ctrl+N)").clicked() {
                     new_tab = true;
@@ -357,14 +368,13 @@ impl LinewrightApp {
         let t = self.theme.clone();
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.add_space(6.0);
-            ui.label(RichText::new("OPEN FILES").size(11.0).color(t.chrome_text).strong());
+            chrome::heading(ui, "Open files", &t);
+            ui.spacing_mut().item_spacing.y = 1.0;
             let mut activate = None;
             let mut close = None;
             for (i, d) in self.tabs.iter().enumerate() {
-                let active = i == self.active;
-                let mark = if d.is_dirty() { "● " } else { "" };
-                let text = RichText::new(format!("{mark}{}", d.title())).color(if active { t.foreground } else { t.sidebar_text });
-                let r = ui.add(egui::SelectableLabel::new(active, text));
+                let row = chrome::Row { name: &d.title(), indent: 0.0, folder: None, selected: i == self.active, unsaved: d.is_dirty() };
+                let r = row.show(ui, &t);
                 if r.clicked() {
                     activate = Some(i);
                 }
@@ -381,9 +391,9 @@ impl LinewrightApp {
             ui.add_space(12.0);
             match self.folder.clone() {
                 Some(root) => {
-                    let name = root.file_name().map(|f| f.to_string_lossy().to_uppercase()).unwrap_or_else(|| root.display().to_string());
+                    let name = root.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_else(|| root.display().to_string());
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(format!("FOLDER · {name}")).size(11.0).color(t.chrome_text).strong());
+                        chrome::heading(ui, &name, &t);
                         if ui.small_button("⟳").on_hover_text("Refresh").clicked() {
                             self.dir_cache.clear();
                             self.file_index = index_folder(&root, &self.settings);
@@ -419,17 +429,10 @@ impl LinewrightApp {
         let active_path = self.tabs.get(self.active).and_then(|d| d.path.clone());
         for (p, is_dir) in entries {
             let name = p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
-            let mut clicked = false;
-            ui.horizontal(|ui| {
-                ui.add_space(depth as f32 * 14.0);
-                let label = if is_dir {
-                    format!("{} {}", if self.expanded.contains(&p) { "▾" } else { "▸" }, name)
-                } else {
-                    format!("   {name}")
-                };
-                let color = if !is_dir && active_path.as_ref() == Some(&p) { t.accent } else { t.sidebar_text };
-                clicked = ui.add(egui::Label::new(RichText::new(label).color(color)).sense(Sense::click()).truncate()).clicked();
-            });
+            let folder = is_dir.then(|| self.expanded.contains(&p));
+            let selected = !is_dir && active_path.as_ref() == Some(&p);
+            let row = chrome::Row { name: &name, indent: depth as f32 * 14.0, folder, selected, unsaved: false };
+            let clicked = row.show(ui, &t).clicked();
             if clicked {
                 if is_dir {
                     if !self.expanded.remove(&p) {
@@ -471,18 +474,18 @@ impl LinewrightApp {
             ui.label(small(&info, t.status_text));
             if let Some(m) = msg {
                 ui.add_space(16.0);
-                ui.label(small(&m, t.accent));
+                ui.label(small(&m, t.status_text).strong());
             }
             if let Some((text, color)) = &issue {
                 ui.add_space(16.0);
-                ui.label(small(text, *color));
+                chrome::pill(ui, text, t.popup, *color);
             }
             if running {
                 ui.add_space(16.0);
-                ui.label(small("● Running…", t.accent));
+                ui.label(small("● Running…", t.status_text).strong());
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Label::new(small(&lang, t.status_text)).sense(Sense::click())).on_hover_text("Change syntax").clicked() {
+                if chrome::pill(ui, &lang, t.warm, if t.dark { t.rail } else { t.popup }).on_hover_text("Change syntax").clicked() {
                     self.pending.push("__syntax_palette".into());
                 }
                 ui.add_space(14.0);
@@ -679,7 +682,7 @@ impl LinewrightApp {
         }
         let commands_mode = self.overlay.as_ref().is_some_and(|o| o.kind == OverlayKind::Commands);
         egui::Area::new(Id::new("overlay")).order(egui::Order::Foreground).anchor(Align2::CENTER_TOP, Vec2::new(0.0, 48.0)).show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).fill(t.popup).corner_radius(8.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+            egui::Frame::popup(ui.style()).fill(t.popup).corner_radius(10.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
                 ui.set_width(width);
                 let Some(ov) = self.overlay.as_mut() else { return };
                 let hint = match ov.kind {
@@ -715,7 +718,8 @@ impl LinewrightApp {
                         let two_rows = !detail.is_empty() && !commands_mode;
                         let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), if two_rows { 40.0 } else { 28.0 }), Sense::click());
                         if i == sel {
-                            ui.painter().rect_filled(rect, 5.0, t.popup_selected);
+                            ui.painter().rect_filled(rect, 6.0, t.popup_selected);
+                            ui.painter().rect_filled(egui::Rect::from_min_size(rect.min + Vec2::new(0.0, 5.0), Vec2::new(3.0, rect.height() - 10.0)), 2.0, t.accent);
                             if down || up {
                                 ui.scroll_to_rect(rect, None);
                             }

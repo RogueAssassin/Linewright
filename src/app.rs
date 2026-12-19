@@ -2,6 +2,7 @@
 //! Commands live in app/commands.rs, the panels in app/panels.rs.
 
 mod about;
+mod chrome;
 mod commands;
 mod completion;
 mod extras;
@@ -244,22 +245,35 @@ impl LinewrightApp {
         let mut v = if t.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
         v.panel_fill = t.chrome;
         v.window_fill = t.popup;
-        v.extreme_bg_color = if t.dark { Color32::from_rgb(0x14, 0x16, 0x1a) } else { t.popup };
-        v.selection.bg_fill = t.selection;
+        v.window_stroke = egui::Stroke::new(1.0_f32, t.popup_selected);
+        v.extreme_bg_color = if t.dark { t.rail } else { t.popup };
+        v.faint_bg_color = t.line_highlight;
+        v.code_bg_color = t.line_highlight;
+        // toggles and picked rows
+        v.selection.bg_fill = t.accent.gamma_multiply(0.28);
+        v.selection.stroke = egui::Stroke::new(1.0_f32, t.accent);
         v.hyperlink_color = t.accent;
-        v.widgets.noninteractive.fg_stroke.color = t.chrome_text;
-        if !t.dark {
-            // no pure white anywhere in the light theme
-            v.faint_bg_color = t.line_highlight;
-            v.code_bg_color = t.line_highlight;
-            v.widgets.noninteractive.bg_fill = t.chrome;
-            v.widgets.noninteractive.weak_bg_fill = t.chrome;
-            v.widgets.inactive.bg_fill = t.tab_inactive;
-            v.widgets.inactive.weak_bg_fill = t.tab_inactive;
-            v.widgets.hovered.weak_bg_fill = t.line_highlight;
-            v.widgets.open.weak_bg_fill = t.line_highlight;
+        // one corner size for controls, a larger one for windows and popups
+        v.window_corner_radius = egui::CornerRadius::same(10);
+        v.menu_corner_radius = egui::CornerRadius::same(8);
+        let shadow = egui::Shadow { offset: [0, 6], blur: 18, spread: 0, color: Color32::from_black_alpha(if t.dark { 110 } else { 45 }) };
+        v.window_shadow = shadow;
+        v.popup_shadow = shadow;
+        for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+            w.corner_radius = egui::CornerRadius::same(6);
         }
+        v.widgets.noninteractive.bg_fill = t.chrome;
+        v.widgets.noninteractive.weak_bg_fill = t.chrome;
+        v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, t.indent_guide);
+        v.widgets.noninteractive.fg_stroke.color = t.chrome_text;
+        v.widgets.inactive.bg_fill = t.popup_selected;
+        v.widgets.inactive.weak_bg_fill = t.popup_selected.gamma_multiply(if t.dark { 0.55 } else { 0.7 });
+        v.widgets.hovered.bg_fill = t.popup_selected;
+        v.widgets.hovered.weak_bg_fill = t.popup_selected;
+        v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, t.accent);
+        v.widgets.open.weak_bg_fill = t.popup_selected;
         ctx.set_visuals(v);
+        ctx.style_mut(|s| s.spacing.button_padding = egui::Vec2::new(9.0, 3.0));
     }
 
     // ------------------------------------------------------------ files
@@ -715,7 +729,8 @@ fn install_fonts(ctx: &egui::Context) {
 }
 
 fn welcome_doc() -> Document {
-    let text = "# Welcome to Linewright Code Editor\n\nThe name: a wright is a maker, so a linewright is a maker of lines. Linewright is where you write and build code.\n\nA fast, free code editor. No account, no licence key, no reminders to buy.\n\n## Get around\n\n- Ctrl+P          go to any file in the open folder (add :42 for a line, @name for a symbol)\n- Ctrl+Shift+P    run any command by typing part of its name\n- Ctrl+R          go to a function, class or heading in this file\n- Ctrl+G          go to a line number\n- F12 / Alt+-     go to a definition / jump back\n- Ctrl+Q          record a macro; Ctrl+Shift+Q plays it\n- Alt+. / Alt+,   next / previous unsaved change\n- Ctrl+Tab        next tab\n\n## Edit faster\n\n- Ctrl+D          select the word, press again to add the next match (multiple cursors)\n- Alt+F3          select every match at once\n- Ctrl+click      add another cursor; Alt+drag selects a column\n- Ctrl+Alt+Up/Down add a cursor above or below\n- Ctrl+Shift+L    split a selection into one cursor per line\n- Ctrl+/          comment or uncomment lines\n- Ctrl+Shift+D    duplicate line; Ctrl+Shift+K delete line\n- Ctrl+Shift+Up/Down move lines\n- Ctrl+Shift+J    join lines; F9 sort lines\n- Ctrl+M          jump to the matching bracket\n- Ctrl+Shift+[ ] fold / unfold a block\n- Alt+Z           word wrap; Ctrl+\\ split the editor\n\n## Find\n\n- Ctrl+F / Ctrl+H find / replace (regular expressions, match case, whole word)\n- F3 / Shift+F3   next / previous match\n- Ctrl+Shift+F    search every file in the open folder\n\n## Extras\n\n- Ctrl+B          run the current file (Python, JavaScript, Go, PowerShell, Batch, Rust, ...)\n- Ctrl+F2 / F2    bookmark a line / jump to the next bookmark\n- Shift+F11       distraction free writing\n- Ctrl+= / Ctrl+- bigger / smaller text\n- Your open tabs and unsaved work come back next time you start.\n\n## Packages\n\n- Tools > Packages > Package Manager: see, turn off, add or remove packages\n- Packages use the same files as Sublime Text packages: .sublime-syntax, .tmLanguage, .sublime-snippet, .sublime-completions, .sublime-build, .sublime-settings, menus\n- Type a snippet's trigger and press Tab; Tab again moves to the next field\n- Ctrl+Shift+B picks which build system runs the file\n- Code Diagnostics checks PowerShell and C# files when you save them\n";
+    // read with Unix line endings, whatever the checkout used
+    let text = &include_str!("welcome.md").replace("\r\n", "\n");
     let mut d = Document::from_text(text, "Markdown");
     d.untitled_name = "Welcome".into();
     d
