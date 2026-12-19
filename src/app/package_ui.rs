@@ -13,7 +13,7 @@ use crate::packages::{self, BuildSystem, Origin, PackageCommand};
 
 impl LinewrightApp {
     pub(crate) fn reload_packages(&mut self) {
-        let (set, syntaxes) = packages::load(&self.settings.ignored_packages);
+        let (set, syntaxes) = packages::load(&self.settings.ignored_packages, self.policy.packages);
         crate::highlight::install(crate::highlight::Registry::build(syntaxes));
         self.packages = set;
         let reg = crate::highlight::registry();
@@ -89,6 +89,9 @@ impl LinewrightApp {
     }
 
     fn install_one(&mut self, p: &Path) {
+        if !self.policy.packages {
+            return self.set_status("Installing packages is turned off by your organisation");
+        }
         match packages::install_from(p) {
             Ok(msg) => {
                 self.reload_packages();
@@ -170,6 +173,10 @@ impl LinewrightApp {
     /// Runs the current file: a package build system that fits its syntax (the one named,
     /// the one used last, or the first), otherwise the language's built-in run command.
     pub(crate) fn run_build(&mut self, ctx: &egui::Context, choice: Option<String>) {
+        // package commands come straight here, not through run()
+        if !self.policy.commands {
+            return self.set_status("Running programs is turned off by your organisation");
+        }
         let i = self.active;
         if (self.tabs[i].path.is_none() || self.tabs[i].is_dirty()) && !self.save_tab(i, false) {
             return;

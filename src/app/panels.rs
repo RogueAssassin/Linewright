@@ -1,12 +1,15 @@
 //! The panels around the editor: menus, tabs, sidebar, status bar, find bar, output,
 //! the command palette / go-to overlay and the "unsaved changes" dialog.
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use eframe::egui::{self, Align2, Color32, FontId, Id, Key, RichText, Sense, Vec2};
 
 use super::commands::shortcut_label;
 use super::*;
+
+const MENU_W: f32 = 250.0;
 
 impl LinewrightApp {
     pub(crate) fn draw_panels(&mut self, ctx: &egui::Context) {
@@ -15,7 +18,7 @@ impl LinewrightApp {
             egui::TopBottomPanel::top("menu").frame(egui::Frame::default().fill(t.chrome).inner_margin(egui::Margin::symmetric(6, 2))).show(ctx, |ui| self.menu_bar(ui));
             egui::TopBottomPanel::bottom("status")
                 .frame(egui::Frame::default().fill(t.status_bar).inner_margin(egui::Margin::symmetric(10, 4)))
-                .show_separator_line(false)
+                .show_separator_line(true)
                 .show(ctx, |ui| self.status_bar(ui));
         }
         if !self.distraction_free {
@@ -80,17 +83,34 @@ impl LinewrightApp {
     }
 
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
-        let mut cmd: Option<String> = None;
+        let cmd: RefCell<Option<String>> = RefCell::new(None);
+        let s = self.settings.clone();
+        let policy = self.policy;
+        let (split, output, dark) = (self.split.is_some(), self.output.visible, self.theme.dark);
         let pkg_cmds = self.packages.commands.clone();
         let recent: Vec<PathBuf> = self.settings.recent_folders.iter().chain(self.settings.recent_files.iter()).take(20).cloned().collect();
         egui::menu::bar(ui, |ui| {
-            let mut item = |ui: &mut egui::Ui, label: &str, id: &str| {
-                if ui.add(egui::Button::new(label).shortcut_text(shortcut_label(id))).clicked() {
-                    cmd = Some(id.to_string());
+            ui.spacing_mut().button_padding = Vec2::new(10.0, 4.0);
+            let item = |ui: &mut egui::Ui, label: &str, id: &str| {
+                let button = egui::Button::new(label).shortcut_text(shortcut_label(id));
+                if ui.add_enabled(!policy.blocks(id), button).on_disabled_hover_text("Turned off by your organisation").clicked() {
+                    *cmd.borrow_mut() = Some(id.to_string());
+                    ui.close_menu();
+                }
+            };
+            // an on/off setting with a tick box
+            let check = |ui: &mut egui::Ui, label: &str, on: bool, id: &str| {
+                let mut ticked = on;
+                let r = ui.add_enabled(!policy.blocks(id), egui::Checkbox::new(&mut ticked, label)).on_disabled_hover_text("Turned off by your organisation");
+                let keys = shortcut_label(id);
+                let r = if keys.is_empty() { r } else { r.on_hover_text(keys) };
+                if r.changed() {
+                    *cmd.borrow_mut() = Some(id.to_string());
                     ui.close_menu();
                 }
             };
             ui.menu_button("File", |ui| {
+                ui.set_min_width(MENU_W);
                 item(ui, "New File", "new_file");
                 item(ui, "Open File…", "open_file");
                 item(ui, "Open Folder…", "open_folder");
@@ -108,6 +128,13 @@ impl LinewrightApp {
                 item(ui, "Save As…", "save_as");
                 item(ui, "Save All", "save_all");
                 item(ui, "Revert to Saved", "revert");
+                ui.menu_button("Encoding", |ui| {
+                    item(ui, "UTF-8", "encoding_utf8");
+                    item(ui, "UTF-8 with BOM", "encoding_utf8_bom");
+                    item(ui, "UTF-16 LE", "encoding_utf16le");
+                    item(ui, "UTF-16 BE", "encoding_utf16be");
+                    item(ui, "Western (ANSI)", "encoding_western");
+                });
                 item(ui, "Compare with Saved", "compare_saved");
                 item(ui, "Compare with File…", "compare_file");
                 ui.separator();
@@ -116,6 +143,7 @@ impl LinewrightApp {
                 item(ui, "Exit", "quit");
             });
             ui.menu_button("Edit", |ui| {
+                ui.set_min_width(MENU_W);
                 item(ui, "Undo", "undo");
                 item(ui, "Redo", "redo");
                 ui.separator();
@@ -123,6 +151,17 @@ impl LinewrightApp {
                 item(ui, "Copy", "copy");
                 item(ui, "Paste", "paste");
                 ui.separator();
+                ui.menu_button("Selection", |ui| {
+                    item(ui, "Select All", "select_all");
+                    item(ui, "Expand to Line", "select_line");
+                    item(ui, "Add Next Occurrence", "expand_word");
+                    item(ui, "Select All Occurrences", "select_all_occurrences");
+                    item(ui, "Split into Lines", "split_lines");
+                    item(ui, "Add Cursor Above", "caret_above");
+                    item(ui, "Add Cursor Below", "caret_below");
+                    item(ui, "Expand to Brackets", "select_brackets");
+                    item(ui, "Single Cursor", "single_caret");
+                });
                 ui.menu_button("Line", |ui| {
                     item(ui, "Indent", "indent");
                     item(ui, "Unindent", "outdent");
@@ -148,19 +187,22 @@ impl LinewrightApp {
                 });
                 item(ui, "Toggle Comment", "toggle_comment");
                 item(ui, "Format JSON or XML", "format_document");
-            });
-            ui.menu_button("Selection", |ui| {
-                item(ui, "Select All", "select_all");
-                item(ui, "Expand to Line", "select_line");
-                item(ui, "Add Next Occurrence", "expand_word");
-                item(ui, "Select All Occurrences", "select_all_occurrences");
-                item(ui, "Split into Lines", "split_lines");
-                item(ui, "Add Cursor Above", "caret_above");
-                item(ui, "Add Cursor Below", "caret_below");
-                item(ui, "Expand to Brackets", "select_brackets");
-                item(ui, "Single Cursor", "single_caret");
+                ui.separator();
+                ui.menu_button("Indentation", |ui| {
+                    item(ui, "Tab Width 2", "tab_size_2");
+                    item(ui, "Tab Width 4", "tab_size_4");
+                    item(ui, "Tab Width 8", "tab_size_8");
+                    item(ui, "Switch Spaces / Tabs", "toggle_spaces");
+                    item(ui, "Convert Indentation to Spaces", "indent_spaces");
+                    item(ui, "Convert Indentation to Tabs", "indent_tabs");
+                });
+                ui.menu_button("Line Endings", |ui| {
+                    item(ui, "Windows (CRLF)", "line_endings_crlf");
+                    item(ui, "Unix (LF)", "line_endings_lf");
+                });
             });
             ui.menu_button("Find", |ui| {
+                ui.set_min_width(MENU_W);
                 item(ui, "Find…", "find");
                 item(ui, "Replace…", "replace");
                 item(ui, "Find Next", "find_next");
@@ -171,29 +213,17 @@ impl LinewrightApp {
                 item(ui, "Find in Folder…", "find_in_files");
             });
             ui.menu_button("View", |ui| {
-                item(ui, "Toggle Sidebar", "toggle_sidebar");
-                item(ui, "Toggle Minimap", "toggle_minimap");
-                item(ui, "Toggle Line Numbers", "toggle_line_numbers");
-                item(ui, "Toggle Indent Guides", "toggle_indent_guides");
-                item(ui, "Toggle Ruler", "toggle_ruler");
-                item(ui, "Word Wrap", "toggle_word_wrap");
-                item(ui, "Split Editor", "toggle_split");
-                item(ui, "Show Spaces and Tabs", "toggle_white_space");
+                ui.set_min_width(MENU_W);
+                check(ui, "Sidebar", s.show_sidebar, "toggle_sidebar");
+                check(ui, "Minimap", s.show_minimap, "toggle_minimap");
+                check(ui, "Split Editor", split, "toggle_split");
                 ui.separator();
-                item(ui, "Fold", "fold");
-                item(ui, "Unfold", "unfold");
-                item(ui, "Fold All", "fold_all");
-                item(ui, "Unfold All", "unfold_all");
-                item(ui, "Toggle Output Panel", "toggle_output");
-                ui.separator();
-                item(ui, "Switch Light / Dark Theme", "toggle_theme");
-                item(ui, "Larger Text", "zoom_in");
-                item(ui, "Smaller Text", "zoom_out");
-                item(ui, "Reset Text Size", "zoom_reset");
-                ui.separator();
-                item(ui, "Full Screen", "fullscreen");
-                item(ui, "Distraction Free Mode", "distraction_free");
-                ui.separator();
+                ui.menu_button("Folding", |ui| {
+                    item(ui, "Fold", "fold");
+                    item(ui, "Unfold", "unfold");
+                    item(ui, "Fold All", "fold_all");
+                    item(ui, "Unfold All", "unfold_all");
+                });
                 ui.menu_button("Syntax", |ui| {
                     egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
                         for name in crate::highlight::registry().names() {
@@ -201,20 +231,12 @@ impl LinewrightApp {
                         }
                     });
                 });
-                ui.menu_button("Indentation", |ui| {
-                    item(ui, "Tab Width 2", "tab_size_2");
-                    item(ui, "Tab Width 4", "tab_size_4");
-                    item(ui, "Tab Width 8", "tab_size_8");
-                    item(ui, "Toggle Indent Using Spaces", "toggle_spaces");
-                    item(ui, "Convert Indentation to Spaces", "indent_spaces");
-                    item(ui, "Convert Indentation to Tabs", "indent_tabs");
-                });
-                ui.menu_button("Line Endings", |ui| {
-                    item(ui, "Windows (CRLF)", "line_endings_crlf");
-                    item(ui, "Unix (LF)", "line_endings_lf");
-                });
+                ui.separator();
+                item(ui, "Full Screen", "fullscreen");
+                item(ui, "Distraction Free Mode", "distraction_free");
             });
-            ui.menu_button("Goto", |ui| {
+            ui.menu_button("Go", |ui| {
+                ui.set_min_width(MENU_W);
                 item(ui, "Go to File…", "goto_anything");
                 item(ui, "Go to Symbol…", "goto_symbol");
                 item(ui, "Go to Definition", "goto_definition");
@@ -228,17 +250,27 @@ impl LinewrightApp {
                 item(ui, "Next Tab", "next_tab");
                 item(ui, "Previous Tab", "prev_tab");
                 ui.separator();
-                item(ui, "Toggle Bookmark", "toggle_bookmark");
-                item(ui, "Next Bookmark", "next_bookmark");
-                item(ui, "Previous Bookmark", "prev_bookmark");
-                item(ui, "Clear Bookmarks", "clear_bookmarks");
+                ui.menu_button("Bookmarks", |ui| {
+                    item(ui, "Toggle Bookmark", "toggle_bookmark");
+                    item(ui, "Next Bookmark", "next_bookmark");
+                    item(ui, "Previous Bookmark", "prev_bookmark");
+                    item(ui, "Clear Bookmarks", "clear_bookmarks");
+                });
             });
-            ui.menu_button("Tools", |ui| {
-                item(ui, "Command Palette…", "command_palette");
-                ui.separator();
+            ui.menu_button("Run", |ui| {
+                ui.set_min_width(MENU_W);
                 item(ui, "Run / Build Current File", "build");
                 item(ui, "Build With…", "build_with");
                 item(ui, "Stop Running", "cancel_build");
+                ui.separator();
+                item(ui, "Check Current File", "code_diagnostics_analyze");
+                item(ui, "Clear Problem Markers", "code_diagnostics_clear");
+                ui.separator();
+                check(ui, "Output Panel", output, "toggle_output");
+            });
+            ui.menu_button("Tools", |ui| {
+                ui.set_min_width(MENU_W);
+                item(ui, "Command Palette…", "command_palette");
                 ui.separator();
                 item(ui, "Insert Snippet…", "insert_snippet");
                 item(ui, "Record / Stop Macro", "macro_record");
@@ -268,22 +300,51 @@ impl LinewrightApp {
                         });
                     }
                 });
+            });
+            ui.menu_button("Settings", |ui| {
+                ui.set_min_width(MENU_W);
+                ui.menu_button("Theme", |ui| {
+                    if ui.radio(dark, "Dark").clicked() && !dark {
+                        *cmd.borrow_mut() = Some("toggle_theme".into());
+                        ui.close_menu();
+                    }
+                    if ui.radio(!dark, "Light").clicked() && dark {
+                        *cmd.borrow_mut() = Some("toggle_theme".into());
+                        ui.close_menu();
+                    }
+                });
+                ui.menu_button("Text Size", |ui| {
+                    item(ui, "Larger", "zoom_in");
+                    item(ui, "Smaller", "zoom_out");
+                    item(ui, "Reset", "zoom_reset");
+                });
+                ui.menu_button("Editor Display", |ui| {
+                    check(ui, "Line Numbers", s.show_line_numbers, "toggle_line_numbers");
+                    check(ui, "Indent Guides", s.draw_indent_guides, "toggle_indent_guides");
+                    check(ui, "Highlight Current Line", s.highlight_line, "toggle_current_line");
+                    check(ui, "Ruler at Column 80", s.ruler_column != 0, "toggle_ruler");
+                    check(ui, "Spaces and Tabs", s.draw_white_space, "toggle_white_space");
+                    check(ui, "Word Wrap", s.word_wrap, "toggle_word_wrap");
+                });
                 ui.separator();
-                item(ui, "Toggle Auto-Close Brackets", "toggle_auto_close");
-                item(ui, "Toggle Remember Unsaved Work", "toggle_hot_exit");
-                item(ui, "Toggle Save When Switching Away", "toggle_save_on_focus_lost");
-                item(ui, "Toggle Trim Whitespace on Save", "toggle_trim_on_save");
-                item(ui, "Toggle Auto-Complete", "toggle_auto_complete");
+                check(ui, "Auto-Close Brackets", s.auto_match_enabled, "toggle_auto_close");
+                check(ui, "Auto-Complete", s.auto_complete, "toggle_auto_complete");
+                ui.separator();
+                check(ui, "Remember Unsaved Work", s.hot_exit, "toggle_hot_exit");
+                check(ui, "Save When Switching Away", s.save_on_focus_lost, "toggle_save_on_focus_lost");
+                check(ui, "Trim Whitespace on Save", s.trim_trailing_white_space_on_save, "toggle_trim_on_save");
+                check(ui, "Check for Updates at Startup", s.check_for_updates, "toggle_update_check");
+                ui.separator();
                 item(ui, "Open Settings File", "open_settings");
             });
             ui.menu_button("Help", |ui| {
+                ui.set_min_width(MENU_W);
                 item(ui, "Welcome & Shortcuts", "show_welcome");
                 item(ui, "Check for Updates…", "check_for_updates");
-                item(ui, "Toggle Update Check at Startup", "toggle_update_check");
                 item(ui, "About Linewright", "about");
             });
         });
-        if let Some(c) = cmd {
+        if let Some(c) = cmd.into_inner() {
             self.pending.push(c);
         }
     }
@@ -300,8 +361,9 @@ impl LinewrightApp {
                 for (i, d) in self.tabs.iter().enumerate() {
                     let active = i == self.active;
                     let title = d.title();
+                    let label = d.label();
                     let font = FontId::proportional(13.0);
-                    let text_w = ui.fonts(|f| f.layout_no_wrap(title.clone(), font.clone(), Color32::WHITE).size().x);
+                    let text_w = ui.fonts(|f| f.layout_no_wrap(label.clone(), font.clone(), Color32::WHITE).size().x);
                     let size = Vec2::new((text_w + 76.0).max(130.0), chrome::TAB_H);
                     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
                     let p = ui.painter();
@@ -318,12 +380,10 @@ impl LinewrightApp {
                     }
                     let color = if active { t.foreground } else { t.chrome_text };
                     chrome::badge(p, egui::Pos2::new(rect.left() + 12.0, rect.center().y), &title);
-                    p.text(egui::Pos2::new(rect.left() + 42.0, rect.center().y), Align2::LEFT_CENTER, &title, font, color);
+                    p.text(egui::Pos2::new(rect.left() + 42.0, rect.center().y), Align2::LEFT_CENTER, &label, font, color);
                     let close_rect = egui::Rect::from_center_size(egui::Pos2::new(rect.right() - 16.0, rect.center().y), Vec2::splat(16.0));
                     let over_close = hover.is_some_and(|h| close_rect.contains(h));
-                    if d.is_dirty() && !over_close {
-                        p.circle_filled(close_rect.center(), 4.0, t.warm);
-                    } else if resp.hovered() || active {
+                    if resp.hovered() || active {
                         if over_close {
                             p.rect_filled(close_rect, 3.0, t.popup_selected);
                         }
@@ -368,27 +428,30 @@ impl LinewrightApp {
         let t = self.theme.clone();
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.add_space(6.0);
-            chrome::heading(ui, "Open files", &t);
-            ui.spacing_mut().item_spacing.y = 1.0;
-            let mut activate = None;
-            let mut close = None;
-            for (i, d) in self.tabs.iter().enumerate() {
-                let row = chrome::Row { name: &d.title(), indent: 0.0, folder: None, selected: i == self.active, unsaved: d.is_dirty() };
-                let r = row.show(ui, &t);
-                if r.clicked() {
-                    activate = Some(i);
+            // with one file open the tab already says it all
+            if self.tabs.len() > 1 {
+                chrome::heading(ui, "Open files", &t);
+                ui.spacing_mut().item_spacing.y = 1.0;
+                let mut activate = None;
+                let mut close = None;
+                for (i, d) in self.tabs.iter().enumerate() {
+                    let row = chrome::Row { name: &d.title(), indent: 0.0, folder: None, selected: i == self.active, unsaved: d.is_unsaved() };
+                    let r = row.show(ui, &t);
+                    if r.clicked() {
+                        activate = Some(i);
+                    }
+                    if r.middle_clicked() {
+                        close = Some(i);
+                    }
                 }
-                if r.middle_clicked() {
-                    close = Some(i);
+                if let Some(i) = activate {
+                    self.active = i;
                 }
+                if let Some(i) = close {
+                    self.close_tab(i, false);
+                }
+                ui.add_space(12.0);
             }
-            if let Some(i) = activate {
-                self.active = i;
-            }
-            if let Some(i) = close {
-                self.close_tab(i, false);
-            }
-            ui.add_space(12.0);
             match self.folder.clone() {
                 Some(root) => {
                     let name = root.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_else(|| root.display().to_string());
@@ -408,7 +471,6 @@ impl LinewrightApp {
                     }
                 }
                 None => {
-                    ui.label(RichText::new("No folder open").color(t.chrome_text));
                     if ui.button("Open Folder…").clicked() {
                         self.pending.push("open_folder".into());
                     }
@@ -485,7 +547,13 @@ impl LinewrightApp {
                 ui.label(small("● Running…", t.status_text).strong());
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if chrome::pill(ui, &lang, t.warm, if t.dark { t.rail } else { t.popup }).on_hover_text("Change syntax").clicked() {
+                if self.policy.managed {
+                    if chrome::pill(ui, "Managed", t.popup_selected, t.foreground).on_hover_text(self.policy.summary()).clicked() {
+                        self.pending.push("about".into());
+                    }
+                    ui.add_space(14.0);
+                }
+                if chrome::pill(ui, &lang, t.popup_selected, t.foreground).on_hover_text("Change syntax").clicked() {
                     self.pending.push("__syntax_palette".into());
                 }
                 ui.add_space(14.0);

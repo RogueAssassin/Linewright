@@ -34,7 +34,7 @@ fn file_kind(name: &str) -> (String, Color32) {
         "json" | "jsonc" => ("{}", rgb(0x86, 0x64, 0x1c)),
         "toml" | "yaml" | "yml" | "ini" | "cfg" | "conf" => ("CFG", grey),
         "md" | "markdown" => ("MD", grey),
-        "" => ("··", grey),
+        "" => ("TXT", grey),
         other => return (other.chars().take(3).collect::<String>().to_ascii_uppercase(), grey),
     };
     (label.to_string(), color)
@@ -97,9 +97,9 @@ impl Row<'_> {
                 x + 31.0
             }
         };
-        p.text(Pos2::new(text_x, y), Align2::LEFT_CENTER, self.name, FontId::proportional(13.0), color);
+        let shown = p.text(Pos2::new(text_x, y), Align2::LEFT_CENTER, self.name, FontId::proportional(13.0), color);
         if self.unsaved {
-            p.circle_filled(Pos2::new(rect.right() - 9.0, y), 3.5, t.warm);
+            p.text(Pos2::new(shown.right() + 4.0, y), Align2::LEFT_CENTER, "*", FontId::proportional(14.0), t.warm);
         }
         resp
     }
@@ -110,7 +110,6 @@ enum Icon {
     Files,
     Search,
     Packages,
-    Settings,
 }
 
 fn draw_icon(p: &egui::Painter, c: Pos2, icon: Icon, color: Color32) {
@@ -136,13 +135,6 @@ fn draw_icon(p: &egui::Painter, c: Pos2, icon: Icon, color: Color32) {
             path(&[(-8.0, -4.5), (0.0, 0.0), (8.0, -4.5)]);
             path(&[(0.0, 0.0), (0.0, 9.0)]);
         }
-        Icon::Settings => {
-            // three sliders
-            for (y, knob) in [(-6.0, 3.0), (0.0, -3.0), (6.0, 1.0)] {
-                path(&[(-8.0, y), (8.0, y)]);
-                p.circle_filled(at(knob, y), 2.8, color);
-            }
-        }
     }
 }
 
@@ -156,7 +148,6 @@ impl LinewrightApp {
             (Icon::Files, "toggle_sidebar", "Files (Ctrl+K, Ctrl+B)", self.settings.show_sidebar),
             (Icon::Search, "find_in_files", "Find in folder (Ctrl+Shift+F)", self.find.open && self.find.in_files),
             (Icon::Packages, "package_manager", "Packages", self.package_manager),
-            (Icon::Settings, "open_settings", "Settings", false),
         ];
         for (icon, command, tip, on) in buttons {
             let (rect, resp) = ui.allocate_exact_size(Vec2::new(RAIL_W, 38.0), Sense::click());
@@ -187,6 +178,6 @@ mod tests {
     fn badges_follow_the_file_extension() {
         assert_eq!(file_kind("deploy.PS1").0, "PS");
         assert_eq!(file_kind("a.tar.gz").0, "GZ");
-        assert_eq!(file_kind("Makefile").0, "··");
+        assert_eq!(file_kind("Untitled 2").0, "TXT");
     }
 }

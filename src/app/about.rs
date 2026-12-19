@@ -17,6 +17,7 @@ impl LinewrightApp {
             return;
         }
         let t = self.theme.clone();
+        let policy = self.policy.summary();
         let reg = crate::highlight::registry();
         let languages = reg.names().len();
         let packages_on = self.packages.packages.iter().filter(|p| p.enabled).count();
@@ -52,6 +53,7 @@ impl LinewrightApp {
                 row(ui, "Languages", format!("{languages} (with packages)"));
                 row(ui, "Packages", format!("{packages_on} turned on"));
                 row(ui, "Settings", crate::settings::config_dir().display().to_string());
+                row(ui, "Policy", policy);
                 row(ui, "Made with", "Rust, egui 0.31, syntect 5".to_string());
             });
             ui.add_space(8.0);

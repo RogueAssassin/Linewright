@@ -144,7 +144,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("open_settings", "Preferences: Open Settings File", ""),
     ("show_welcome", "Help: Welcome & Shortcuts", ""),
     ("check_for_updates", "Help: Check for Updates…", ""),
-    ("toggle_update_check", "Help: Toggle Update Check at Startup", ""),
+    ("toggle_update_check", "Preferences: Toggle Update Check at Startup", ""),
     ("about", "Help: About Linewright", ""),
 ];
 
@@ -154,6 +154,9 @@ pub(crate) fn shortcut_label(id: &str) -> &'static str {
 
 impl LinewrightApp {
     pub(crate) fn run(&mut self, ctx: &egui::Context, id: &str) {
+        if self.policy.blocks(id) {
+            return self.set_status("Turned off by your organisation");
+        }
         self.record_command(id);
         if let Some(name) = id.strip_prefix("syntax:") {
             let name = name.to_string();
@@ -880,7 +883,7 @@ impl LinewrightApp {
                 for (i, def) in self.definitions.iter().enumerate() {
                     let place = match &def.path {
                         Some(p) => p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(),
-                        None => "untitled".into(),
+                        None => crate::buffer::UNTITLED.into(),
                     };
                     let label = format!("{} — {place}", def.name);
                     if let Some(s) = fuzzy::score(&q, &label) {

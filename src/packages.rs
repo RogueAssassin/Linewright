@@ -112,7 +112,8 @@ fn cache_dir(kind: &str) -> PathBuf {
 type Files = Vec<(String, Vec<u8>)>;
 
 /// Loads every package. Returns them and the syntax definitions they add.
-pub fn load(ignored: &[String]) -> (PackageSet, Vec<(String, SyntaxDefinition)>) {
+/// `extra` is false where an administrator allows only the built-in packages.
+pub fn load(ignored: &[String], extra: bool) -> (PackageSet, Vec<(String, SyntaxDefinition)>) {
     let mut sources: Vec<(String, Origin, PathBuf, Files)> = Vec::new();
 
     // 1. built in (compiled into the program), unpacked so their scripts can run
@@ -126,7 +127,7 @@ pub fn load(ignored: &[String]) -> (PackageSet, Vec<(String, SyntaxDefinition)>)
         sources.push((name, Origin::BuiltIn, root, files));
     }
     // 2. archives (.sublime-package)
-    if let Ok(rd) = std::fs::read_dir(installed_dir()) {
+    if let Some(Ok(rd)) = extra.then(|| std::fs::read_dir(installed_dir())) {
         let mut paths: Vec<PathBuf> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("sublime-package") || e.eq_ignore_ascii_case("zip"))).collect();
         paths.sort();
         for p in paths {
@@ -143,7 +144,7 @@ pub fn load(ignored: &[String]) -> (PackageSet, Vec<(String, SyntaxDefinition)>)
     }
     // 3. folders, with User last
     let udir = user_dir();
-    if let Ok(rd) = std::fs::read_dir(&udir) {
+    if let Some(Ok(rd)) = extra.then(|| std::fs::read_dir(&udir)) {
         let mut dirs: Vec<PathBuf> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.is_dir()).collect();
         dirs.sort_by_key(|p| (p.file_name().is_some_and(|n| n == "User"), p.clone()));
         for d in dirs {
@@ -520,7 +521,7 @@ mod tests {
 
     #[test]
     fn built_in_packages_load() {
-        let (set, syntaxes) = load(&[]);
+        let (set, syntaxes) = load(&[], true);
         for want in ["CSharp Language", "PowerShell Language", "SQF Language", "Code Diagnostics"] {
             let p = set.package(want).unwrap_or_else(|| panic!("{want} missing"));
             assert!(p.errors.is_empty(), "{want}: {:?}", p.errors);
@@ -538,7 +539,7 @@ mod tests {
 
     #[test]
     fn common_file_types_get_colouring() {
-        let reg = crate::highlight::Registry::build(load(&[]).1);
+        let reg = crate::highlight::Registry::build(load(&[], true).1);
         for file in ["a.ts", "a.tsx", "a.jsx", "a.toml", "a.ini", "a.kt", "a.swift", "a.dart", "Dockerfile", "a.scss", "a.less", "a.vue", "a.xaml", "a.csproj", "a.sqf", "a.cs", "a.ps1", "a.vb", "a.fs", "a.ex", "a.elm", "a.jl", "a.zig", "a.nim", "a.graphql", "a.proto", "a.tf", "a.bicep", "CMakeLists.txt", "a.sol", "a.asm", "a.sv", "a.vhd", "a.f90", "a.coffee", "a.hlsl", "a.prisma", "a.gd", "a.ahk", "a.nsi", ".gitignore", "a.mjs", "a.jsonc", "a.cshtml", "Cargo.lock"] {
             assert_ne!(reg.detect(Some(std::path::Path::new(file)), ""), "Plain Text", "{file}");
         }
@@ -548,7 +549,7 @@ mod tests {
     #[test]
     fn built_in_syntaxes_end_their_comments_and_strings() {
         let theme = crate::theme::Theme::by_name("dark");
-        crate::highlight::install(crate::highlight::Registry::build(load(&[]).1));
+        crate::highlight::install(crate::highlight::Registry::build(load(&[], true).1));
         for (syntax, line) in [
             ("Visual Basic", "x = \"a'b\" : return"),
             ("F#", "let f x' = x' (* c *) return"),

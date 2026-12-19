@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Instant, SystemTime};
 
 use crate::diff::Hunk;
@@ -12,7 +12,6 @@ use crate::syntax::{is_word_char, languages, Language};
 pub type Line = Rc<Vec<char>>;
 
 static VERSION: AtomicU64 = AtomicU64::new(1);
-static UNTITLED: AtomicUsize = AtomicUsize::new(0);
 
 fn next_version() -> u64 {
     VERSION.fetch_add(1, Ordering::Relaxed) + 1
@@ -128,9 +127,11 @@ impl Default for Document {
     }
 }
 
+/// The name of a new page; more than one at a time are numbered.
+pub const UNTITLED: &str = "Untitled";
+
 impl Document {
     pub fn new() -> Document {
-        let n = UNTITLED.fetch_add(1, Ordering::Relaxed);
         let v = next_version();
         Document {
             lines: vec![Rc::new(Vec::new())],
@@ -138,7 +139,7 @@ impl Document {
             changes: None,
             sels: vec![Sel::at(Pos::default())],
             path: None,
-            untitled_name: if n == 0 { "untitled".into() } else { format!("untitled {}", n + 1) },
+            untitled_name: UNTITLED.into(),
             lang: 0,
             tab_size: 4,
             use_spaces: true,
@@ -206,6 +207,20 @@ impl Document {
         match &self.path {
             Some(p) => p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(),
             None => self.untitled_name.clone(),
+        }
+    }
+
+    /// Has something that isn't in a file: unsaved edits, or a new page never saved.
+    pub fn is_unsaved(&self) -> bool {
+        self.is_dirty() || (self.path.is_none() && self.untitled_name.starts_with(UNTITLED))
+    }
+
+    /// The name as shown on tabs, with * while unsaved.
+    pub fn label(&self) -> String {
+        if self.is_unsaved() {
+            format!("{} *", self.title())
+        } else {
+            self.title()
         }
     }
 

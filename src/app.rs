@@ -131,6 +131,7 @@ pub struct LinewrightApp {
     started: Instant,
     packages: PackageSet,
     diagnostics: Diagnostics,
+    pub(crate) policy: crate::policy::Policy,
     completion: Option<completion::Completion>,
     package_manager: bool,
     about_open: bool,
@@ -152,7 +153,7 @@ impl LinewrightApp {
         let theme = Theme::by_name(&settings.theme);
         crate::buffer::set_word_separators(&settings.word_separators);
         // packages first: their syntaxes join the built-in ones before any file is opened
-        let (packages, syntaxes) = crate::packages::load(&settings.ignored_packages);
+        let (packages, syntaxes) = crate::packages::load(&settings.ignored_packages, crate::policy::current().packages);
         crate::highlight::install(crate::highlight::Registry::build(syntaxes));
         let mut app = LinewrightApp {
             settings,
@@ -192,7 +193,8 @@ impl LinewrightApp {
             jumps: Vec::new(),
             started: Instant::now(),
             packages,
-            diagnostics: Diagnostics::default(),
+            diagnostics: Diagnostics::new(!crate::policy::current().commands),
+            policy: crate::policy::current(),
             completion: None,
             package_manager: false,
             about_open: false,
@@ -216,7 +218,7 @@ impl LinewrightApp {
             if app.tabs.is_empty() {
                 app.tabs.push(welcome_doc());
             }
-            if app.settings.check_for_updates {
+            if app.settings.check_for_updates && app.policy.updates {
                 app.check_for_updates(&cc.egui_ctx, false);
             }
         }
@@ -321,8 +323,16 @@ impl LinewrightApp {
         self.settings.show_sidebar = true;
     }
 
+    /// "Untitled", or the first free "Untitled 2", "Untitled 3"… among the open tabs.
+    fn free_untitled_name(&self) -> String {
+        let taken = |name: &str| self.tabs.iter().any(|d| d.path.is_none() && d.untitled_name == name);
+        let numbered = |n: usize| format!("{} {n}", crate::buffer::UNTITLED);
+        std::iter::once(crate::buffer::UNTITLED.to_string()).chain((2..).map(numbered)).find(|n| !taken(n)).unwrap_or_default()
+    }
+
     fn new_doc(&self) -> Document {
         let mut d = Document::new();
+        d.untitled_name = self.free_untitled_name();
         d.tab_size = self.settings.tab_size;
         d.use_spaces = self.settings.translate_tabs_to_spaces;
         d
@@ -456,6 +466,9 @@ impl LinewrightApp {
             let c = d.clamp(Pos::new(t.caret_line, t.caret_col));
             d.set_sels(vec![Sel::at(c)]);
             d.scroll_y = t.scroll_y;
+            if d.path.is_none() {
+                d.untitled_name = self.free_untitled_name();
+            }
             self.tabs.push(d);
         }
         self.active = s.active.min(self.tabs.len().saturating_sub(1));
@@ -500,6 +513,8 @@ impl LinewrightApp {
                 self.active = n.min(self.tabs.len() - 1);
             } else if part == "packages" {
                 self.package_manager = true;
+            } else if part == "managed" {
+                self.policy = crate::policy::Policy { managed: true, updates: false, commands: false, packages: false };
             } else if part == "about" {
                 self.about_open = true;
             } else if part == "light" {
@@ -663,7 +678,7 @@ impl eframe::App for LinewrightApp {
         }
 
         let d = &self.tabs[self.active];
-        let title = format!("{}{} — Linewright Code Editor", if d.is_dirty() { "● " } else { "" }, d.title());
+        let title = format!("{} — Linewright Code Editor", d.label());
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;

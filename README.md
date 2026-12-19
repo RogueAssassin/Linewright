@@ -142,6 +142,12 @@ Every command is also listed in the command palette.
 linewright path/to/file-or-folder
 ```
 
+## Managed computers
+
+IT can turn off updates, running programs and extra packages with a machine-wide policy. See
+[Linewright for IT and security teams](docs/IT.md) for that, and for what Linewright connects to,
+starts and writes.
+
 ## Where settings are kept
 
 | System | Folder |
@@ -156,7 +162,7 @@ Releases are not yet signed with a publicly trusted certificate.
 
 Privacy: when it starts, Linewright asks GitHub for the latest release number. GitHub receives the
 request, your IP address and the Linewright version; nothing about you or your files is sent. Turn
-this off with **Help > Toggle Update Check at Startup**. Otherwise nothing is transferred unless you
+this off with **Settings > Check for Updates at Startup**. Otherwise nothing is transferred unless you
 ask for it. Commands you run from the editor, such as builds, follow their own network behaviour.
 
 ## Licence

@@ -1,0 +1,6 @@
+Windows Registry Editor Version 5.00
+
+; Linewright on a managed computer: updates, running programs and extra packages are off.
+; To allow one of them again, add AllowUpdates, AllowCommands or AllowPackages as dword:00000001.
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Linewright]
+"Managed"=dword:00000001

@@ -14,6 +14,7 @@ mod formats;
 mod fuzzy;
 mod highlight;
 mod packages;
+mod policy;
 mod pretty;
 mod settings;
 mod snippets;

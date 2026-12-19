@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.0
+
+* Managed computers: an administrator can turn off updates, running programs and extra packages
+  (docs/IT.md). The same installer serves managed and unmanaged computers.
+* New Graphite dark and light themes: neutral greys, one blue accent and a quiet status bar.
+* Menus: File, Edit, Find, View, Go, Run, Tools, Settings, Help. Settings has tick boxes for the
+  theme, display, typing and saving options; Run has its own menu; File has an Encoding submenu;
+  Selection, Indentation and Line Endings are under Edit; Bookmarks are under Go.
+* A new page is called Untitled (then Untitled 2, 3… only while others are open), and * marks
+  anything not saved yet.
+* The left side shows less: the open-files list appears only with two or more files, and the
+  settings icon is gone (use the Settings menu).
+
 ## 1.4.0
 
 * New look, "Signal": fresh dark and light themes, an icon strip for files, find in folder,

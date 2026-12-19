@@ -43,6 +43,8 @@ pub struct Report {
 
 #[derive(Default)]
 pub struct Diagnostics {
+    /// An administrator has turned off starting other programs.
+    pub blocked: bool,
     versions: HashMap<PathBuf, u64>,
     results: Arc<Mutex<Vec<(u64, Report)>>>,
 }
@@ -52,9 +54,16 @@ fn setting_bool(pkgs: &PackageSet, key: &str, default: bool) -> bool {
 }
 
 impl Diagnostics {
+    pub fn new(blocked: bool) -> Self {
+        Diagnostics { blocked, ..Default::default() }
+    }
+
     /// Starts a check of `path` if it's a PowerShell or C# file and the settings allow it.
     /// `on_save` false means the person asked for it (the analyze command).
     pub fn run(&mut self, path: &Path, pkgs: &PackageSet, on_save: bool, ctx: &eframe::egui::Context) -> Option<String> {
+        if self.blocked {
+            return (!on_save).then(|| "Code Diagnostics is turned off by your organisation".into());
+        }
         if pkgs.package("Code Diagnostics").is_none_or(|p| !p.enabled) {
             return (!on_save).then(|| "The Code Diagnostics package is turned off".into());
         }
