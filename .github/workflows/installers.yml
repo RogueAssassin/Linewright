@@ -50,7 +50,7 @@ jobs:
         include:
           - os: windows-latest
             formats: nsis
-          - os: macos-latest
+          - os: macos-15
             formats: app,dmg
           - os: ubuntu-22.04
             formats: deb,appimage
