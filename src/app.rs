@@ -51,6 +51,8 @@ struct Overlay {
 
 #[derive(Default)]
 struct FindBar {
+    /// Matches in a tab, for the text version and search they were counted with.
+    count: Option<((u64, u64, String, [bool; 3]), usize)>,
     open: bool,
     replace_mode: bool,
     in_files: bool,
@@ -147,7 +149,7 @@ const REPLACE_INPUT: &str = "replace-input";
 
 impl LinewrightApp {
     pub fn new(cc: &eframe::CreationContext<'_>, screenshot: Option<PathBuf>, files: Vec<PathBuf>) -> LinewrightApp {
-        install_fonts(&cc.egui_ctx);
+        install_fonts(&cc.egui_ctx, None);
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         let (settings, settings_err) = if screenshot.is_some() { (Settings::default(), None) } else { Settings::load() };
         let theme = Theme::by_name(&settings.theme);
@@ -203,6 +205,7 @@ impl LinewrightApp {
             ctx: cc.egui_ctx.clone(),
         };
         app.apply_visuals(&cc.egui_ctx);
+        app.apply_font();
         if app.shot.is_some() {
             app.load_demo();
             app.editor.force_caret = true;
@@ -388,6 +391,15 @@ impl LinewrightApp {
         }
     }
 
+    /// Loads the chosen font, keeping the built-in one if it can't be used.
+    fn apply_font(&mut self) {
+        let chosen = crate::font::load(&self.settings.font_face).unwrap_or_else(|e| {
+            self.set_status(e);
+            None
+        });
+        install_fonts(&self.ctx, chosen);
+    }
+
     fn reload_settings(&mut self) {
         let (s, err) = Settings::load();
         let recent_f = std::mem::take(&mut self.settings.recent_files);
@@ -402,6 +414,7 @@ impl LinewrightApp {
         self.theme = Theme::by_name(&self.settings.theme);
         crate::buffer::set_word_separators(&self.settings.word_separators);
         self.set_status(err.unwrap_or_else(|| "Settings reloaded".into()));
+        self.apply_font();
     }
 
     fn close_tab(&mut self, i: usize, force: bool) {
@@ -724,7 +737,8 @@ fn index_folder(root: &Path, settings: &Settings) -> Vec<PathBuf> {
     out
 }
 
-fn install_fonts(ctx: &egui::Context) {
+/// The system's fonts where there are any, with the chosen editor font ahead of them.
+fn install_fonts(ctx: &egui::Context, chosen: Option<Vec<u8>>) {
     let mut fonts = egui::FontDefinitions::default();
     let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
     let try_font = |name: &str| std::fs::read(Path::new(&windir).join("Fonts").join(name)).ok();
@@ -735,6 +749,10 @@ fn install_fonts(ctx: &egui::Context) {
     if let Some(bytes) = try_font("segoeui.ttf") {
         fonts.font_data.insert("ui".into(), Arc::new(egui::FontData::from_owned(bytes)));
         fonts.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "ui".into());
+    }
+    if let Some(bytes) = chosen {
+        fonts.font_data.insert("chosen".into(), Arc::new(egui::FontData::from_owned(bytes)));
+        fonts.families.entry(egui::FontFamily::Monospace).or_default().insert(0, "chosen".into());
     }
     if let Some(bytes) = try_font("seguisym.ttf") {
         fonts.font_data.insert("symbols".into(), Arc::new(egui::FontData::from_owned(bytes)));

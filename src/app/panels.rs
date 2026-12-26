@@ -629,7 +629,16 @@ impl LinewrightApp {
                 if let Some(rx) = self.find.query.compiled() {
                     if !self.find.in_files {
                         let d = &self.tabs[self.active];
-                        let n: usize = (0..d.line_count()).map(|l| editor::line_matches(&rx, &d.lines[l]).len()).sum();
+                        let q = &self.find.query;
+                        let key = (d.id, d.version, q.term.clone(), [q.regex, q.case, q.word]);
+                        let n = match &self.find.count {
+                            Some((k, n)) if *k == key => *n,
+                            _ => {
+                                let n = (0..d.line_count()).map(|l| editor::line_matches(&rx, &d.lines[l]).len()).sum();
+                                self.find.count = Some((key, n));
+                                n
+                            }
+                        };
                         ui.label(RichText::new(format!("{n} matches")).color(self.theme.chrome_text));
                     }
                 } else if !self.find.query.term.is_empty() {

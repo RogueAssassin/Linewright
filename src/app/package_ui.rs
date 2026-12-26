@@ -374,14 +374,16 @@ impl LinewrightApp {
         let mut open = true;
         let mut action: Option<(&'static str, String)> = None;
         let t = self.theme.clone();
+        let allowed = self.policy.packages;
+        let off = "Turned off by your organisation";
         let reg = crate::highlight::registry();
         let languages = reg.names().len();
         egui::Window::new("Package Manager").open(&mut open).default_size([640.0, 520.0]).resizable(true).collapsible(false).show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Install Package…").on_hover_text("A .sublime-package or .zip, or single package files").clicked() {
+                if ui.add_enabled(allowed, egui::Button::new("Install Package…")).on_hover_text("A .sublime-package or .zip, or single package files").on_disabled_hover_text(off).clicked() {
                     action = Some(("cmd", "install_package".into()));
                 }
-                if ui.button("Add Package Folder…").clicked() {
+                if ui.add_enabled(allowed, egui::Button::new("Add Package Folder…")).on_disabled_hover_text(off).clicked() {
                     action = Some(("cmd", "add_package_folder".into()));
                 }
                 if ui.button("Open Packages Folder").clicked() {

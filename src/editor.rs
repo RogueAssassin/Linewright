@@ -13,6 +13,8 @@ pub const MINIMAP_WIDTH: f32 = 110.0;
 const MINIMAP_LINE_H: f32 = 2.0;
 const MINIMAP_CHAR_W: f32 = 1.0;
 const SCROLLBAR_W: f32 = 10.0;
+/// Height of the sideways scroll bar, shown only when a line is wider than the view.
+const HSCROLL_H: f32 = 12.0;
 
 /// What the find bar wants highlighted.
 #[derive(Default, Clone)]
@@ -62,6 +64,9 @@ pub struct EditorState {
     box_anchor: Option<(Pos, usize)>,
     minimap_drag: bool,
     scrollbar_drag: Option<f32>,
+    hscroll_drag: Option<f32>,
+    /// How far the text can scroll sideways; 0 when every line fits.
+    max_x: f32,
     last_click: f64,
     last_click_pos: Pos2,
     click_count: u8,
@@ -88,6 +93,8 @@ impl Default for EditorState {
             box_anchor: None,
             minimap_drag: false,
             scrollbar_drag: None,
+            hscroll_drag: None,
+            max_x: 0.0,
             last_click: -10.0,
             last_click_pos: Pos2::ZERO,
             click_count: 0,
@@ -156,6 +163,17 @@ pub fn max_scroll_y(doc: &Document, st: &EditorState, settings: &Settings) -> f3
     let content = doc.rows() as f32 * st.line_h;
     let past = settings.scroll_past_end.clamp(0.0, 1.0) * (st.view_h - st.line_h).max(0.0);
     (content - st.view_h + past).max(0.0)
+}
+
+/// How far the view can scroll sideways. A line that fits needs none; otherwise its end
+/// can come a third of the way in from the right, as following the caret does.
+fn max_scroll_x(widest: usize, char_w: f32, view_w: f32) -> f32 {
+    let content = widest as f32 * char_w;
+    if content <= view_w - 2.0 * char_w {
+        0.0
+    } else {
+        content - view_w + view_w / 3.0
+    }
 }
 
 pub fn ensure_caret_visible(doc: &mut Document, st: &EditorState, settings: &Settings) {
@@ -239,6 +257,10 @@ pub fn show(
     doc.sync_folds();
     doc.refresh_rows();
     let outline = doc.outline();
+    st.max_x = if settings.word_wrap { 0.0 } else { max_scroll_x(doc.widest_line(), st.char_w, st.view_w) };
+    // the bar takes its own strip, so it never covers the last line
+    let bar_h = if st.max_x > 0.0 { HSCROLL_H } else { 0.0 };
+    st.view_h = rect.height() - bar_h;
     let mut menu_cmd = None;
     handle_mouse(ui, &response, doc, st, settings, &lay);
     st.hovered = response.hovered() && ui.input(|i| i.pointer.hover_pos()).is_some_and(|p| p.x >= lay.map_left && p.x < lay.rect.right() - SCROLLBAR_W);
@@ -260,7 +282,7 @@ pub fn show(
         }
     });
 
-    doc.scroll_x = doc.scroll_x.max(0.0);
+    doc.scroll_x = doc.scroll_x.clamp(0.0, st.max_x);
 
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, theme.background);
@@ -276,7 +298,7 @@ pub fn show(
     let last = shown.last().map_or(0, |s| s.line);
     let caret_lines: Vec<usize> = doc.sels.iter().map(|s| s.caret.line).collect();
 
-    let text_clip = Rect::from_min_max(Pos2::new(rect.left() + gutter_w, rect.top()), Pos2::new(lay.text_right, rect.bottom()));
+    let text_clip = Rect::from_min_max(Pos2::new(rect.left() + gutter_w, rect.top()), Pos2::new(lay.text_right, rect.bottom() - bar_h));
     let tp = painter.with_clip_rect(text_clip);
 
     if settings.highlight_line {
@@ -541,6 +563,7 @@ pub fn show(
         draw_minimap(&painter, doc, st, &lay, theme, settings);
     }
     draw_scrollbar(&painter, doc, st, &lay, theme, settings);
+    draw_hscrollbar(&painter, doc, st, &lay, theme);
 
     (response, menu_cmd)
 }
@@ -661,6 +684,30 @@ fn scroll_thumb(doc: &Document, st: &EditorState, settings: &Settings, h: f32) -
     (y, th)
 }
 
+/// The strip under the text, from the gutter to the minimap.
+fn hscroll_track(st: &EditorState, lay: &Layout) -> Rect {
+    Rect::from_min_max(Pos2::new(lay.rect.left() + lay.gutter_w, lay.rect.bottom() - HSCROLL_H), Pos2::new(lay.text_right, lay.rect.bottom()))
+        .intersect(if st.max_x > 0.0 { lay.rect } else { Rect::NOTHING })
+}
+
+/// Where the sideways thumb starts in its track, and how long it is.
+fn hscroll_thumb(doc: &Document, st: &EditorState, track: f32) -> (f32, f32) {
+    let w = (track * st.view_w / (st.view_w + st.max_x)).max(32.0).min(track);
+    let x = if st.max_x <= 0.0 { 0.0 } else { (doc.scroll_x / st.max_x).clamp(0.0, 1.0) * (track - w) };
+    (x, w)
+}
+
+fn draw_hscrollbar(painter: &egui::Painter, doc: &Document, st: &EditorState, lay: &Layout, theme: &Theme) {
+    if st.max_x <= 0.0 {
+        return;
+    }
+    let r = hscroll_track(st, lay);
+    painter.rect_filled(r, 0.0, theme.background);
+    let (x, w) = hscroll_thumb(doc, st, r.width());
+    let color = theme.gutter_text.gamma_multiply(if st.hscroll_drag.is_some() { 1.0 } else { 0.7 });
+    painter.rect_filled(Rect::from_min_size(Pos2::new(r.left() + x, r.top() + 2.0), Vec2::new(w, HSCROLL_H - 4.0)), 4.0, color);
+}
+
 fn draw_scrollbar(painter: &egui::Painter, doc: &Document, st: &EditorState, lay: &Layout, theme: &Theme, settings: &Settings) {
     let r = Rect::from_min_max(Pos2::new(lay.rect.right() - SCROLLBAR_W, lay.rect.top()), lay.rect.max);
     painter.rect_filled(r, 0.0, theme.background);
@@ -778,8 +825,11 @@ fn handle_mouse(ui: &egui::Ui, resp: &egui::Response, doc: &mut Document, st: &m
     let in_scrollbar = pt.x >= lay.rect.right() - SCROLLBAR_W;
     let in_map = settings.show_minimap && pt.x >= lay.map_left && !in_scrollbar;
 
+    let track = hscroll_track(st, lay);
+    let in_hscroll = st.max_x > 0.0 && track.contains(pt);
+
     if resp.hovered() {
-        let icon = if in_map || in_scrollbar || pt.x < lay.rect.left() + lay.gutter_w { egui::CursorIcon::Default } else { egui::CursorIcon::Text };
+        let icon = if in_map || in_scrollbar || in_hscroll || pt.x < lay.rect.left() + lay.gutter_w { egui::CursorIcon::Default } else { egui::CursorIcon::Text };
         ui.ctx().set_cursor_icon(icon);
     }
 
@@ -792,6 +842,11 @@ fn handle_mouse(ui: &egui::Ui, resp: &egui::Response, doc: &mut Document, st: &m
             st.scrollbar_drag = Some(if y >= ty && y <= ty + th { y - ty } else { th / 2.0 });
         } else if in_map {
             st.minimap_drag = true;
+        } else if in_hscroll {
+            // grab the thumb where it was pressed, or jump its middle to the pointer
+            let (tx, tw) = hscroll_thumb(doc, st, track.width());
+            let x = pt.x - track.left();
+            st.hscroll_drag = Some(if x >= tx && x <= tx + tw { x - tx } else { tw / 2.0 });
         } else {
             let near = (pt - st.last_click_pos).length() < 5.0;
             st.click_count = if time - st.last_click < 0.4 && near { st.click_count % 3 + 1 } else { 1 };
@@ -842,6 +897,7 @@ fn handle_mouse(ui: &egui::Ui, resp: &egui::Response, doc: &mut Document, st: &m
         st.box_anchor = None;
         st.minimap_drag = false;
         st.scrollbar_drag = None;
+        st.hscroll_drag = None;
         return;
     }
 
@@ -849,6 +905,12 @@ fn handle_mouse(ui: &egui::Ui, resp: &egui::Response, doc: &mut Document, st: &m
         let (_, th) = scroll_thumb(doc, st, settings, lay.rect.height());
         let frac = ((pt.y - lay.rect.top() - grab) / (lay.rect.height() - th).max(1.0)).clamp(0.0, 1.0);
         doc.scroll_y = frac * max_scroll_y(doc, st, settings);
+        return;
+    }
+    if let Some(grab) = st.hscroll_drag {
+        let (_, tw) = hscroll_thumb(doc, st, track.width());
+        let frac = ((pt.x - track.left() - grab) / (track.width() - tw).max(1.0)).clamp(0.0, 1.0);
+        doc.scroll_x = frac * st.max_x;
         return;
     }
     if st.minimap_drag {
@@ -873,6 +935,12 @@ fn handle_mouse(ui: &egui::Ui, resp: &egui::Response, doc: &mut Document, st: &m
             doc.scroll_y -= st.line_h;
         } else if pt.y > lay.rect.bottom() {
             doc.scroll_y += st.line_h;
+        }
+        // selecting past either side scrolls that way
+        if st.max_x > 0.0 && pt.x > lay.text_right {
+            doc.scroll_x = (doc.scroll_x + 2.0 * st.char_w).min(st.max_x);
+        } else if pt.x < lay.text_left && doc.scroll_x > 0.0 {
+            doc.scroll_x = (doc.scroll_x - 2.0 * st.char_w).max(0.0);
         }
         let clamped = Pos2::new(pt.x, pt.y.clamp(lay.rect.top(), lay.rect.bottom() - 1.0));
         let p = lay.pos_at(doc, clamped);
@@ -1661,5 +1729,20 @@ mod fold_tests {
         d.set_sels(vec![Sel::at(Pos::new(3, 0))]);
         d.sync_folds();
         assert!(d.folds.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod scroll_tests {
+    use super::*;
+
+    #[test]
+    fn sideways_scrolling_covers_the_longest_line_and_no_more() {
+        assert_eq!(max_scroll_x(50, 8.0, 800.0), 0.0);
+        let max = max_scroll_x(300, 8.0, 800.0);
+        assert!(max > 300.0 * 8.0 - 800.0 && max < 300.0 * 8.0);
+        let mut d = Document::from_text("ab\n\tlonger line", "Plain Text");
+        d.tab_size = 4;
+        assert_eq!(d.widest_line(), 15);
     }
 }

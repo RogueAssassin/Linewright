@@ -99,6 +99,8 @@ pub struct Document {
     pub id: u64,
     /// Blocks and stray brackets, scanned for the (version, language) beside it.
     outline: Option<((u64, usize), Rc<crate::fold::Outline>)>,
+    /// The widest line in columns, for the sideways scroll bar.
+    widest: Option<((u64, usize), usize)>,
     pub disk_mtime: Option<SystemTime>,
     /// The file as last saved or loaded, and the differences worked out from it.
     saved_lines: Vec<Line>,
@@ -152,6 +154,7 @@ impl Document {
             wrap: Default::default(),
             id: next_version(),
             outline: None,
+            widest: None,
             disk_mtime: None,
             scroll_y: 0.0,
             scroll_x: 0.0,
@@ -605,6 +608,19 @@ impl Document {
     pub fn doc_end(&self) -> Pos {
         let l = self.lines.len() - 1;
         Pos::new(l, self.lines[l].len())
+    }
+
+    /// Columns taken by the longest line, worked out again only after a change.
+    pub fn widest_line(&mut self) -> usize {
+        let key = (self.version, self.tab_size);
+        match self.widest {
+            Some((k, w)) if k == key => w,
+            _ => {
+                let w = (0..self.lines.len()).map(|l| self.visual_col(l, usize::MAX)).max().unwrap_or(0);
+                self.widest = Some((key, w));
+                w
+            }
+        }
     }
 
     pub fn visual_col(&self, line: usize, col: usize) -> usize {

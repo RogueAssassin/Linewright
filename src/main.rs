@@ -10,6 +10,7 @@ mod editor;
 mod editorconfig;
 mod encoding;
 mod fold;
+mod font;
 mod formats;
 mod fuzzy;
 mod highlight;

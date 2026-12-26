@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.1
+
+* The font_face setting works: give a font name such as Cascadia Mono, or a .ttf/.otf file.
+  Only fixed-width fonts are used. Empty (the default) keeps the usual font (Consolas on Windows).
+* Find no longer recounts every match on each redraw.
+* On managed computers the Package Manager greys out its install buttons.
+* A scroll bar along the bottom when lines are wider than the window: drag it, or hold Shift and
+  use the mouse wheel. Selecting past the edge scrolls too.
+
 ## 1.5.0
 
 * Managed computers: an administrator can turn off updates, running programs and extra packages

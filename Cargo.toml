@@ -1,6 +1,6 @@
 [package]
 name = "linewright"
-version = "1.5.0"
+version = "1.5.1"
 edition = "2021"
 description = "Linewright Code Editor - fast and free, with packages"
 authors = ["Stephen Feil (RogueAssassin)"]
@@ -10,6 +10,8 @@ rust-version = "1.89"
 
 [dependencies]
 rfd = "0.15"
+# checks a chosen font before egui gets it (egui already uses this)
+ab_glyph = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1"

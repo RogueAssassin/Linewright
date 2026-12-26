@@ -6,6 +6,10 @@ use std::path::PathBuf;
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct Settings {
+    /// Which defaults the file was written with, so old ones can be brought up to date.
+    #[serde(default)]
+    pub settings_version: u32,
+    /// Font for the text: a name such as "Cascadia Mono", or a .ttf/.otf path. Empty is the usual one (Consolas on Windows).
     pub font_face: String,
     /// In points (converted to pixels at 96 dpi: × 4/3).
     pub font_size: f32,
@@ -69,7 +73,8 @@ impl Default for Settings {
     fn default() -> Self {
         let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         Settings {
-            font_face: "Consolas".into(),
+            settings_version: 1,
+            font_face: String::new(),
             font_size: 11.0,
             default_font_size: 11.0,
             line_padding_top: 0.0,
@@ -144,7 +149,7 @@ impl Settings {
 
     pub fn load() -> (Settings, Option<String>) {
         match std::fs::read_to_string(settings_path()) {
-            Ok(text) => match serde_json::from_str::<Settings>(&text) {
+            Ok(text) => match Settings::parse(&text) {
                 Ok(mut s) => {
                     s.tab_size = Settings::clamped_tab_size(s.tab_size);
                     s.scroll_past_end = s.scroll_past_end.clamp(0.0, 1.0);
@@ -154,6 +159,18 @@ impl Settings {
             },
             Err(_) => (Settings::default(), None),
         }
+    }
+
+    fn parse(text: &str) -> serde_json::Result<Settings> {
+        let mut s: Settings = serde_json::from_str(text)?;
+        // "Consolas" used to be written to every file but was never used: keep the look as it was
+        if s.settings_version == 0 {
+            if s.font_face == "Consolas" {
+                s.font_face.clear();
+            }
+            s.settings_version = 1;
+        }
+        Ok(s)
     }
 
     pub fn save(&self) -> Result<(), String> {
@@ -284,5 +301,17 @@ pub fn caret_blink_half_period() -> Option<f64> {
     #[cfg(not(windows))]
     {
         Some(0.5)
+    }
+}
+
+#[cfg(test)]
+mod font_setting_tests {
+    use super::*;
+
+    #[test]
+    fn the_old_unused_font_default_is_dropped_once() {
+        assert_eq!(Settings::parse(r#"{"font_face": "Consolas"}"#).unwrap().font_face, "");
+        assert_eq!(Settings::parse(r#"{"font_face": "Fira Code"}"#).unwrap().font_face, "Fira Code");
+        assert_eq!(Settings::parse(r#"{"settings_version": 1, "font_face": "Consolas"}"#).unwrap().font_face, "Consolas");
     }
 }
